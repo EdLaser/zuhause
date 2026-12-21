@@ -1,29 +1,68 @@
 <script setup lang="ts">
-import { area, containsPoint, type FurnitureSource } from "@zuhause/core";
+import { area, containsPoint, guessCategory, type CreateCatalogItem } from "@zuhause/core";
+import type { ConfirmedImport } from "../catalog/ImportPreview.vue";
 
 const editor = useEditor();
 const { plan, issues, selectedFurniture, selectedRoom, focusRoom, selection, tool, unseen } =
   editor;
 
 // --- add furniture -------------------------------------------------------------------
+const catalog = useCatalog();
+onMounted(() => void catalog.load());
+const catalogNote = ref<string>();
+
+/** Places a piece in the view's centre and, if asked, keeps it in the personal catalog. */
+function place(piece: CreateCatalogItem, remember: boolean) {
+  editor.createFurniture({ name: piece.name, dimensions: piece.dimensions, source: piece.source });
+  catalogNote.value = undefined;
+  if (remember)
+    catalog.add(piece).catch(() => {
+      catalogNote.value =
+        "Das Möbel steht im Plan, konnte aber nicht im Katalog gespeichert werden.";
+    });
+}
+
+/** Library and catalog cells share one scale, so every cell compares with every other. */
+const libraryMm = computed(() => libraryScale([...LIBRARY, ...catalog.items.value]));
+
+function addFromLibrary(piece: LibraryPiece) {
+  place(
+    { name: piece.name, dimensions: { ...piece.dimensions }, source: { type: "manual" } },
+    false,
+  );
+}
+function addFromCatalog(piece: LibraryPiece & { id?: string }) {
+  const item = catalog.items.value.find((i) => i.id === piece.id);
+  if (item) place(item, false);
+}
+// The catalog can be read by shop (all IKEA pieces together) or by kind of furniture.
+const { model: groupingModel, groups: catalogGroups } = useCatalogGrouping(catalog.items);
+/** Short labels: the sidebar is narrow. */
+const groupingOptions = [
+  { value: "shop", label: "Shop" },
+  { value: "category", label: "Kategorie" },
+];
+
+function removeFromCatalog(id: string) {
+  catalog.remove(id).catch(() => {
+    catalogNote.value = "Das Möbel konnte nicht aus dem Katalog entfernt werden.";
+  });
+}
+
+function placeImport(piece: ConfirmedImport) {
+  const { remember, ...item } = piece;
+  place(item, remember);
+}
+
+// Own measurements.
 const form = reactive({
   name: "",
   width: 200 as number | null,
   depth: 90 as number | null,
   height: 85 as number | null,
-  url: "",
+  remember: false,
 });
 const formError = ref<string>();
-
-function shopSource(url: string): FurnitureSource | undefined {
-  try {
-    const parsed = new URL(url);
-    if (!/^https?:$/.test(parsed.protocol)) return undefined;
-    return { type: "shop", shop: parsed.hostname.replace(/^www\./, ""), url: parsed.toString() };
-  } catch {
-    return undefined;
-  }
-}
 
 function addPiece() {
   formError.value = undefined;
@@ -32,30 +71,20 @@ function addPiece() {
   if (!name) return (formError.value = "Gib dem Möbel einen Namen, zum Beispiel „Sofa“.");
   if (dims.some((d) => d === null || !(d > 0)))
     return (formError.value = "Breite, Tiefe und Höhe müssen größer als 0 cm sein.");
-  const url = form.url.trim();
-  const source = url ? shopSource(url) : { type: "manual" as const };
-  if (!source)
-    return (formError.value = "Der Shop-Link ist keine gültige Adresse. Er beginnt mit https://");
-
-  editor.createFurniture({
-    name,
-    dimensions: {
-      width: cmToMm(form.width!),
-      depth: cmToMm(form.depth!),
-      height: cmToMm(form.height!),
+  place(
+    {
+      name,
+      dimensions: {
+        width: cmToMm(form.width!),
+        depth: cmToMm(form.depth!),
+        height: cmToMm(form.height!),
+      },
+      source: { type: "manual" },
+      category: guessCategory(name),
     },
-    source,
-  });
+    form.remember,
+  );
   form.name = "";
-  form.url = "";
-}
-
-function addFromLibrary(piece: LibraryPiece) {
-  editor.createFurniture({
-    name: piece.name,
-    dimensions: { ...piece.dimensions },
-    source: { type: "manual" },
-  });
 }
 
 /** Room thumbnails share the project list's scale (1 px = 12 cm), so rooms compare by size. */
@@ -293,7 +322,55 @@ watch(tool, async (t) => {
       <p v-if="!plan.rooms.length" class="empty">
         Zeichne zuerst einen Raum, dann stellst du Möbel hinein.
       </p>
-      <EditorFurnitureLibrary :disabled="!plan.rooms.length" @pick="addFromLibrary" />
+      <div class="group">
+        <h3 class="sec-title">Aus dem Shop</h3>
+        <CatalogShopImport :disabled="!plan.rooms.length" @confirm="placeImport" />
+      </div>
+
+      <div v-if="catalog.items.value.length" class="group">
+        <div class="group-head">
+          <h3 class="sec-title">
+            Dein Katalog <NuxtLink to="/catalog" class="manage">Verwalten</NuxtLink>
+          </h3>
+          <ToggleGroup
+            v-model="groupingModel"
+            :options="groupingOptions"
+            type="single"
+            aria-label="Katalog gruppieren nach"
+            class="switch"
+          />
+        </div>
+        <section
+          v-for="group in catalogGroups"
+          :key="group.name"
+          class="catalog-group"
+          :aria-label="group.name"
+        >
+          <h4>{{ group.name }} <span class="meta">{{ group.items.length }}</span></h4>
+          <EditorFurnitureLibrary
+            :label="group.name"
+            :pieces="group.items"
+            :scale-mm="libraryMm"
+            :disabled="!plan.rooms.length"
+            removable
+            @pick="addFromCatalog"
+            @remove="removeFromCatalog"
+          />
+        </section>
+      </div>
+      <p v-if="catalogNote" class="error" role="status">{{ catalogNote }}</p>
+
+      <div class="group">
+        <h3 class="sec-title">Standardgrößen</h3>
+        <EditorFurnitureLibrary
+          label="Standardgrößen"
+          :pieces="LIBRARY"
+          :scale-mm="libraryMm"
+          :disabled="!plan.rooms.length"
+          @pick="addFromLibrary"
+        />
+      </div>
+
       <form class="form" novalidate @submit.prevent="addPiece">
         <fieldset :disabled="!plan.rooms.length">
           <h3 class="sec-title">Eigene Maße</h3>
@@ -323,9 +400,7 @@ watch(tool, async (t) => {
                 aria-label="Höhe in Zentimetern"
             /></Field>
           </div>
-          <Field label="Shop-Link" description="Optional. Der Link wird beim Möbel gespeichert.">
-            <Input v-model="form.url" type="url" placeholder="https://…" inputmode="url" />
-          </Field>
+          <Checkbox v-model="form.remember" label="Im Katalog merken" />
           <p v-if="formError" class="error" role="alert">{{ formError }}</p>
           <Button type="submit" class="ink">Ins Zimmer stellen</Button>
         </fieldset>
@@ -426,6 +501,43 @@ h2:not(.sec-title) {
 .strip :deep(.akaza-button) {
   flex: 1 0 auto;
   margin: 0 -1px -1px 0;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: 0.5rem;
+}
+.group-head .sec-title {
+  white-space: nowrap;
+}
+.manage {
+  margin-left: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.catalog-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.catalog-group h4 {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.catalog-group h4 .meta {
+  display: inline;
+  margin-left: 0.25rem;
+  font-size: 0.8125rem;
 }
 .form {
   padding-top: 0.5rem;

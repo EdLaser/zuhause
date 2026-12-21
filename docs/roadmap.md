@@ -5,7 +5,7 @@
    furniture by entering its dimensions, move and rotate it, and highlight pieces
    that collide or don't fit. ✅
 3. **Shop import** — paste a product URL, extract name, dimensions and images,
-   and add it to a personal catalog.
+   and add it to a personal catalog. ✅
 4. **Floor plan scan** — upload a floor plan image or PDF, trace or recognise
    walls, and calibrate the scale from one known length.
 5. **3D view** — three.js view of the same plan, with materials and styles to

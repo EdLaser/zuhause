@@ -82,3 +82,63 @@ export const UpdateProject = z.object({
 export type UpdateProject = z.infer<typeof UpdateProject>;
 
 export const emptyPlan = (): Plan => ({ rooms: [], furniture: [] });
+
+/** Coarse kinds of furniture, for grouping the catalog. */
+export const FurnitureCategory = z.enum([
+  "seating",
+  "beds",
+  "tables",
+  "storage",
+  "kitchen-bath",
+  "other",
+]);
+export type FurnitureCategory = z.infer<typeof FurnitureCategory>;
+
+/** A web page address the API may fetch: http or https only. */
+export const WebUrl = z.url({ protocol: /^https?$/ });
+
+export const ImportRequest = z.object({ url: WebUrl });
+export type ImportRequest = z.infer<typeof ImportRequest>;
+
+/**
+ * What an import found on a shop's product page. Every field may be missing: shops publish
+ * different amounts of data, and the person fills in the rest before placing the piece.
+ */
+export const ImportedProduct = z.object({
+  source: FurnitureSource.options[1],
+  name: z.string().min(1).max(200).optional(),
+  dimensions: Dimensions.partial(),
+  image: WebUrl.optional(),
+  /** Best guess from the shop's own category and the product name; the person can change it. */
+  category: FurnitureCategory,
+  /**
+   * How the dimensions were found: published product data, labelled text on the page, or an
+   * unlabelled "a × b × c" read as width × depth × height (worth checking).
+   */
+  dimensionsFrom: z.enum(["product-data", "labelled-text", "assumed-order"]).optional(),
+});
+export type ImportedProduct = z.infer<typeof ImportedProduct>;
+
+/** A piece kept in the personal catalog, to place again in any project. */
+export const CatalogItem = z.object({
+  id: z.uuid(),
+  name: FurnitureItem.shape.name,
+  dimensions: Dimensions,
+  source: FurnitureSource,
+  category: FurnitureCategory.default("other"),
+  image: WebUrl.optional(),
+  createdAt: z.iso.datetime(),
+});
+export type CatalogItem = z.infer<typeof CatalogItem>;
+
+export const CreateCatalogItem = CatalogItem.omit({ id: true, createdAt: true });
+/** Input shape: the category may be left out and defaults to "other". */
+export type CreateCatalogItem = z.input<typeof CreateCatalogItem>;
+
+/** A correction to a catalog entry: any of name, dimensions and category. */
+export const UpdateCatalogItem = CatalogItem.pick({
+  name: true,
+  dimensions: true,
+  category: true,
+}).partial();
+export type UpdateCatalogItem = z.infer<typeof UpdateCatalogItem>;

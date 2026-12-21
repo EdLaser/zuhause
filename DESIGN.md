@@ -258,6 +258,8 @@ The toolbar's ToggleGroup: Auswählen, Raum zeichnen, Möbel. Full-height cells 
 - **Input:** paper, 1px ink border, square, 40px high, 7px × 10px padding. Placeholder #77776f.
 - **Number field:** a stepper of three ruled cells (− value +), with steppers 28px wide and the value centred.
 - **Invalid:** a 2px border plus faint 45° ink hatching, never a red border.
+- **Checkbox:** a 20px square with a 1px ink frame; checked fills an inset ink square (3px paper gap), state by form, not colour.
+- **Select:** the trigger looks like an input; the open list is paper with a 1px ink frame, options divided by Hairline rules, the highlighted option on Render White, the chosen one in 600 weight.
 
 ### Verdict Block (signature)
 
@@ -304,6 +306,41 @@ On phones the bar wraps into two rows and keeps Rückgängig and the save state.
 ### Furniture Library
 
 Common pieces in typical sizes as equal cells, four to a row, under the Möbel tool. Every cell draws its piece as a block at one shared scale, so a sofa and a stool compare by eye. Below the block are the name (0.75rem, 600, hyphenated) and the footprint in cm. Cells are paper ruled by 1px ink lines; hover fills Render White, and a click places the piece in the centre of the view. Cells are disabled until a room exists.
+
+### Import Preview
+
+The confirmation step of a shop import, framed by a 3px ink rule. It shows:
+
+- the shop's product photo in a ruled square, or "Kein Bild";
+- the name, the shop as a link, and "Ist das das richtige Möbel?";
+- a hatched notice when values are missing or their order was assumed;
+- editable fields for name, the three dimensions and the category.
+
+Missing dimensions show the invalid hatch until filled. "Ins Zimmer stellen" (ink) and "Anderer Link" share one ruled strip. The photo loads with `referrerpolicy="no-referrer"`.
+
+### Catalog Groups
+
+The personal catalog sits above the standard sizes. A small two-cell switch, "Nach Shop | Nach Kategorie", groups it; its pressed half turns ink, so yellow stays with the active tool. Each group has a 0.875rem 600 heading with its count and a library grid at the same shared scale. Pieces measured by hand group as "Eigene Maße".
+
+### App Header
+
+The overview pages (Wohnungen, Katalog) share a 64px paper bar on a 3px ink rule. It holds the black brand block and the two places as full-height cells ruled by 1px ink lines. The current place is underlined 3px in ink, not filled yellow, because yellow marks tools and actions, not location.
+
+### Catalog Page
+
+Two columns on desktop, stacked below 900px:
+
+- **Left, sticky:** "Hinzufügen", with the shop import (its preview confirms with "In den Katalog") and an own-measurements form whose category follows the name until chosen by hand.
+- **Right:** the catalog, with a count, the Shop/Kategorie switch, a search field and grouped rows.
+
+Each row has:
+
+- the piece's block in a 64px ruled square, at the page's shared scale;
+- the shop photo, when there is one;
+- name, W × D × H, and category · source · date in Soft Ink;
+- a ruled "Bearbeiten | Entfernen" pair.
+
+Editing opens an inline form framed by a 3px ink rule. Removing asks once in place ("Ja, entfernen" in ink, "Behalten").
 
 ### Plan Thumbnails
 

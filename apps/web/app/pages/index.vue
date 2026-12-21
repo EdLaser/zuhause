@@ -42,7 +42,7 @@ useHead({ title: "Projekte · zuhause" });
 
 <template>
   <div class="home">
-    <header class="top"><span class="brand display">zuhause</span></header>
+    <AppHeader />
     <main class="page">
       <h1>Deine Wohnungen</h1>
       <p class="lead">
@@ -86,21 +86,6 @@ useHead({ title: "Projekte · zuhause" });
 </template>
 
 <style scoped>
-.top {
-  height: 4rem;
-  display: flex;
-  background: var(--paper);
-  border-bottom: var(--rule-heavy);
-}
-.brand {
-  display: flex;
-  align-items: center;
-  padding: 0 1.5rem;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 1.625rem;
-  font-weight: 400;
-}
 .page {
   max-width: 44rem;
   margin: 0 auto;
