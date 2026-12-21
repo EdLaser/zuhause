@@ -44,6 +44,40 @@ The API depends on a `ProjectRepository` interface. The Drizzle implementation
 is used in production. The in-memory one is used in tests, so they run without a
 database.
 
+## Shop import and catalog
+
+`POST /api/imports` takes a product page URL. The API fetches the page and reads
+what it can, then the web app shows a preview to confirm and correct before
+anything is placed:
+
+- **Name and image:** from schema.org `Product` data (JSON-LD), with Open Graph
+  tags and the page title as fallbacks.
+- **Dimensions:** from the product data, then from labelled text on the page
+  ("Maße (B x T x H): 228 x 95 x 84 cm", "Breite: 80 cm"). An unlabelled
+  "a × b × c" is read as width × depth × height and flagged as an assumed order.
+- **Category:** guessed from the shop's own category and breadcrumbs, then the
+  product name (`guessCategory` in `@zuhause/core`).
+
+The fetcher (`services/api/src/imports/fetch-page.ts`) guards against
+server-side request forgery:
+
+- It allows only http(s) on default ports, with no credentials in the URL.
+- Every resolved address must be public: private, loopback, link-local,
+  reserved and IPv4-mapped ranges are rejected.
+- Redirects are followed manually and each hop is checked again.
+- Requests time out after 8 s, and pages are capped at 3 MB.
+
+DNS is resolved separately from the fetch, so DNS rebinding remains possible in
+principle. Run the API with outbound traffic limited to the public internet as a
+second line of defence.
+
+Imported or measured pieces can be kept in the personal catalog
+(`/api/catalog`, table `catalog_items`). There are no accounts yet, so the
+catalog is shared by everyone using the instance. The web app manages it on
+`/catalog`: import by link, add own measurements, edit, remove, search, and
+group by shop or by category. The editor's Möbel tool shows the same catalog
+for placing pieces.
+
 ## Rendering
 
 - **2D editor:** SVG. Crisp at any zoom, easy hit-testing, and dimension labels
