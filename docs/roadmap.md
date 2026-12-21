@@ -3,7 +3,7 @@
 1. **Repository and tooling** — conventions, CI, releases. ✅
 2. **2D floor plan editor** — draw rooms on a grid with exact dimensions, add
    furniture by entering its dimensions, move and rotate it, and highlight pieces
-   that collide or don't fit.
+   that collide or don't fit. ✅
 3. **Shop import** — paste a product URL, extract name, dimensions and images,
    and add it to a personal catalog.
 4. **Floor plan scan** — upload a floor plan image or PDF, trace or recognise

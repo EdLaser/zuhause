@@ -236,7 +236,7 @@ State is expressed by line form:
 - **Solid** for placed walls and settled pieces.
 - **Dashed** for the wall still following the pointer and a piece being dragged.
 - **Doubled** (a 5px ink stroke with a paper line inside) and **hatched** (45° ink lines at 9px screen spacing) for a piece that does not fit.
-- **Heavier** (4px) for the selected room's walls, 3px for the selected piece's top.
+- **Weight** for structure: outer walls (stretches no other room shares) 6px, inner walls 1.5px, the selected room's walls 3.5px, the selected piece's top 3px.
 
 ## Components
 
@@ -251,7 +251,7 @@ Ruled paper cells, not pills.
 
 ### Tool Segments
 
-The toolbar's ToggleGroup: Auswählen, Raum zeichnen, Möbel. Paper cells divided by 1px ink rules inside a 1px ink frame; the pressed tool (`aria-pressed="true"`) fills Dessau Yellow. On phones the labels shorten (Raum) and padding drops to 11px.
+The toolbar's ToggleGroup: Auswählen, Raum zeichnen, Möbel. Full-height cells of the bar itself, divided by 1px ink rules with no frame; the pressed tool (`aria-pressed="true"`) fills its whole cell in Dessau Yellow. Rückgängig and Wiederholen continue the same cells. On phones the tools and Rückgängig form a second row of equal 44px cells under a 1px rule, with the room tool shortened to Raum.
 
 ### Inputs and Number Fields
 
@@ -274,7 +274,7 @@ A white top face over grey side faces, extruded up-right by height, with the rea
 
 ### Room Plane (on the plan)
 
-A flat fill from the plane sequence (Dessau Yellow, Bauhaus Blue, Plan Red, Concrete Grey, Paper), assigned in drawing order. Walls are 1.5px ink lines (4px when selected), drawn above the furniture. The room's name and area are placed at the first spot clear of furniture and wall labels, or left out. The selected room shows its wall lengths just inside each wall.
+A flat fill from the plane sequence (Dessau Yellow, Bauhaus Blue, Plan Red, Concrete Grey, Paper), assigned in drawing order. Inner walls are 1.5px ink lines (3.5px when selected) and the apartment's outer walls 6px, all drawn above the furniture. The room's name and area are placed at the first spot clear of furniture and wall labels, or left out. The selected room shows its wall lengths just inside each wall.
 
 ### Inspector Sections and Tables
 
@@ -300,6 +300,14 @@ A 64px paper bar on a 3px ink rule. It holds, in order:
 - the save state in Soft Ink, at the right.
 
 On phones the bar wraps into two rows and keeps Rückgängig and the save state.
+
+### Furniture Library
+
+Common pieces in typical sizes as equal cells, four to a row, under the Möbel tool. Every cell draws its piece as a block at one shared scale, so a sofa and a stool compare by eye. Below the block are the name (0.75rem, 600, hyphenated) and the footprint in cm. Cells are paper ruled by 1px ink lines; hover fills Render White, and a click places the piece in the centre of the view. Cells are disabled until a room exists.
+
+### Plan Thumbnails
+
+Rooms and whole plans drawn at one fixed scale everywhere (1 px = 12 cm), so they compare by size across views: each room in the sidebar's room list, each apartment in the project list (with its outer walls heavier). Rooms keep their plane colour from the plan.
 
 ### Empty-Plan Start Card
 

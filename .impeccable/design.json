@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-21T11:13:54+00:00",
+  "generatedAt": "2026-12-21T11:24:28+00:00",
   "title": "Design System: zuhause",
   "extensions": {
     "colorMeta": {
@@ -280,9 +280,9 @@
       "name": "Tool Segments",
       "kind": "nav",
       "refersTo": "tool-segment",
-      "description": "Toolbar tools; the pressed tool fills yellow.",
+      "description": "Toolbar tools as full-height cells of the bar; the pressed tool fills its cell yellow.",
       "html": "<div class=\"ds-tools\" role=\"group\" aria-label=\"Werkzeug\"><button class=\"ds-seg\" aria-pressed=\"true\">Auswählen</button><button class=\"ds-seg\" aria-pressed=\"false\">Raum zeichnen</button><button class=\"ds-seg\" aria-pressed=\"false\">Möbel</button></div>",
-      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-tools{display:inline-flex;border:1px solid var(--ink)}.ds-seg{font:inherit;font-size:.9375rem;font-weight:500;color:var(--ink);background:var(--paper);border:0;border-left:1px solid var(--ink);padding:0 1.1rem;min-height:2.5rem;cursor:pointer}.ds-seg:first-child{border-left:0}.ds-seg:hover:not([aria-pressed=true]){background:var(--ground)}.ds-seg:active{background:var(--top-face)}.ds-seg:focus-visible{outline:none;box-shadow:var(--focus)}.ds-seg[aria-pressed=true]{background:var(--yellow)}"
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-tools{display:inline-flex;height:64px;border-bottom:3px solid var(--ink)}.ds-seg{font:inherit;font-size:.9375rem;font-weight:500;color:var(--ink);background:var(--paper);border:0;border-left:1px solid var(--ink);padding:0 1.25rem;height:100%;cursor:pointer}.ds-seg:last-child{border-right:1px solid var(--ink)}.ds-seg:hover:not([aria-pressed=true]){background:var(--ground)}.ds-seg:active{background:var(--top-face)}.ds-seg:focus-visible{outline:none;box-shadow:var(--focus)}.ds-seg[aria-pressed=true]{background:var(--yellow)}"
     },
     {
       "name": "Text Input",
