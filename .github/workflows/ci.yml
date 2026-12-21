@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: zuhause
+          POSTGRES_PASSWORD: zuhause
+          POSTGRES_DB: zuhause
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U zuhause"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://zuhause:zuhause@localhost:5433/zuhause
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Format
+        run: bun run fmt:check
+      - name: Lint
+        run: bun run lint
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Test
+        run: bun run test
+      - name: Migrations apply cleanly
+        run: bun run db:migrate
+      - name: Migrations are up to date with the schema
+        run: |
+          bun run db:generate
+          git diff --exit-code -- services/api/drizzle || {
+            echo "::error::Schema changed without a migration. Run 'bun run db:generate' and commit the result."
+            exit 1
+          }
+      - name: Build
+        run: bun run build
