@@ -3,6 +3,7 @@ import {
   area,
   containsPoint,
   convexPolygonsOverlap,
+  outerWalls,
   findCollisions,
   fitsInside,
   footprint,
@@ -90,5 +91,34 @@ describe("findCollisions", () => {
   test("reports overlapping pairs only", () => {
     const items = [item("a", 0, 0), item("b", 800, 0), item("c", 5000, 5000)];
     expect(findCollisions(items)).toEqual([["a", "b"]]);
+  });
+});
+
+const rect = (x: number, y: number, w: number, h: number) => [
+  { x, y },
+  { x: x + w, y },
+  { x: x + w, y: y + h },
+  { x, y: y + h },
+];
+const total = (segments: { a: { x: number; y: number }; b: { x: number; y: number } }[]) =>
+  segments.reduce((sum, s) => sum + Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y), 0);
+
+describe("outerWalls", () => {
+  test("a single room is all outer wall", () => {
+    expect(total(outerWalls([rect(0, 0, 4000, 3000)]))).toBeCloseTo(14_000);
+  });
+
+  test("a fully shared wall is inner on both sides", () => {
+    const walls = outerWalls([rect(0, 0, 4000, 3000), rect(4000, 0, 2000, 3000)]);
+    expect(total(walls)).toBeCloseTo(2 * 6000 + 2 * 3000);
+    expect(walls.some((s) => s.a.x === 4000 && s.b.x === 4000)).toBe(false);
+  });
+
+  test("a partly shared wall keeps its unshared stretch", () => {
+    // The small room covers only the lower 1000 mm of the big room's right wall.
+    const walls = outerWalls([rect(0, 0, 4000, 3000), rect(4000, 2000, 2000, 1000)]);
+    const right = walls.filter((s) => s.a.x === 4000 && s.b.x === 4000);
+    expect(right).toHaveLength(1);
+    expect(Math.abs(right[0]!.b.y - right[0]!.a.y)).toBeCloseTo(2000);
   });
 });
