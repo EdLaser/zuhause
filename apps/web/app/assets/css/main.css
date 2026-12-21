@@ -238,6 +238,45 @@ h1,
   background: var(--ground);
 }
 
+/* --- akaza-ui: slider ---------------------------------------------------------- */
+/* A ruled bar like the scale bar on the plan: paper track, ink fill, a square ink handle. */
+.akaza-slider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 1.75rem;
+  touch-action: none;
+  cursor: pointer;
+}
+.akaza-slider-track {
+  position: relative;
+  flex: 1;
+  height: 0.5rem;
+  background: var(--paper);
+  border: var(--rule-thin);
+}
+.akaza-slider-range {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--ink);
+}
+.akaza-slider-thumb {
+  position: absolute;
+  top: 50%;
+  width: 0.75rem;
+  height: 1.5rem;
+  background: var(--ink);
+  border: 2px solid var(--paper);
+  outline: 1px solid var(--ink);
+  translate: -50% -50%;
+}
+.akaza-slider[data-disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
 /* --- akaza-ui: checkbox ------------------------------------------------------ */
 .akaza-checkbox-wrapper {
   display: inline-flex;

@@ -8,14 +8,20 @@ import {
   removeRoom,
   updateFurniture,
   updateRoom,
+  underlayBounds,
+  calibrateUnderlay,
   type FurnitureItem,
   type Plan,
+  type Point,
   type Project,
   type Room,
+  type Underlay,
 } from "@zuhause/core";
 import type { InjectionKey } from "vue";
 
-export type Tool = "select" | "room" | "furniture";
+/** Toolbar tools, plus the three floor plan scan tools the Vorlage panel starts. */
+export type Tool = "select" | "room" | "furniture" | "measure" | "detect" | "align";
+export const SCAN_TOOLS: readonly Tool[] = ["measure", "detect", "align"];
 export type Selection = { kind: "furniture" | "room"; id: string } | undefined;
 export type SaveState = "saved" | "saving" | "unsaved" | "error";
 
@@ -38,6 +44,7 @@ export function usePlanEditor(project: Project) {
   const history = shallowRef(createHistory<Plan>(project.plan));
   const plan = computed(() => history.value.present);
   const issues = computed(() => placementIssues(plan.value));
+  const scan = useScan(project.id, plan);
 
   const tool = ref<Tool>("select");
   const selection = ref<Selection>();
@@ -85,11 +92,50 @@ export function usePlanEditor(project: Project) {
   );
 
   // --- actions ---------------------------------------------------------------
-  function createRoom(outline: Room["outline"]) {
+  /** Adds a room and selects it. Drawing ends; recognising stays on for the next room. */
+  function createRoom(outline: Room["outline"], keepTool = false) {
     const room: Room = { id: newId(), name: `Raum ${plan.value.rooms.length + 1}`, outline };
     apply(addRoom(plan.value, room));
     selection.value = { kind: "room", id: room.id };
-    tool.value = "select";
+    if (!keepTool) tool.value = "select";
+    return room;
+  }
+
+  // --- floor plan scan -------------------------------------------------------------------
+  /**
+   * Lays a newly uploaded image under the plan. Until it is measured the scale is a guess:
+   * the image spans the rooms already drawn, or 12 m on its long side.
+   */
+  function placeUnderlay(image: { imageId: string; width: number; height: number }) {
+    const bounds = planBounds({ ...plan.value, furniture: [] });
+    const long = Math.max(image.width, image.height);
+    const mmPerPx = bounds
+      ? Math.max(bounds.max.x - bounds.min.x, 4000) / image.width
+      : 12_000 / long;
+    const underlay: Underlay = {
+      ...image,
+      origin: bounds ? { ...bounds.min } : { x: 0, y: 0 },
+      mmPerPx,
+      calibrated: false,
+    };
+    apply({ ...plan.value, underlay });
+    scan.visible.value = true;
+    selection.value = undefined;
+    fitView();
+    tool.value = "measure";
+  }
+
+  function removeUnderlay() {
+    const { underlay: _removed, ...rest } = plan.value;
+    apply(rest);
+    if (SCAN_TOOLS.includes(tool.value)) tool.value = "select";
+  }
+
+  /** Sets the scale: the image pixels a→b are `lengthMm` long; point a stays where it is. */
+  function calibrate(a: Point, b: Point, lengthMm: number) {
+    const u = plan.value.underlay;
+    if (!u) return;
+    apply({ ...plan.value, underlay: calibrateUnderlay(u, a, b, lengthMm) });
   }
 
   function createFurniture(item: Omit<FurnitureItem, "id" | "position" | "rotation">) {
@@ -149,7 +195,16 @@ export function usePlanEditor(project: Project) {
   }
 
   function fitView() {
-    const bounds = planBounds(plan.value) ?? { min: { x: 0, y: 0 }, max: { x: 5000, y: 4000 } };
+    const drawn = planBounds(plan.value);
+    const u = scan.visible.value ? plan.value.underlay : undefined;
+    const image = u && underlayBounds(u);
+    const bounds =
+      drawn && image
+        ? {
+            min: { x: Math.min(drawn.min.x, image.min.x), y: Math.min(drawn.min.y, image.min.y) },
+            max: { x: Math.max(drawn.max.x, image.max.x), y: Math.max(drawn.max.y, image.max.y) },
+          }
+        : (drawn ?? image ?? { min: { x: 0, y: 0 }, max: { x: 5000, y: 4000 } });
     viewport.value = fitBounds(bounds, canvasSize.value, fitInsets(canvasSize.value));
   }
 
@@ -238,6 +293,10 @@ export function usePlanEditor(project: Project) {
     redo: redoChange,
     createRoom,
     createFurniture,
+    scan,
+    placeUnderlay,
+    removeUnderlay,
+    calibrate,
     changeFurniture,
     changeRoom,
     rotateSelected,

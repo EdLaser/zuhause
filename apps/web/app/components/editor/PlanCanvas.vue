@@ -4,15 +4,18 @@ import {
   containsPoint,
   footprint,
   outerWalls,
+  planToUnderlay,
   snapAngle,
   snapPoint,
+  underlayToPlan,
   type FurnitureItem,
   type Plan,
   type Point,
 } from "@zuhause/core";
 
 const editor = useEditor();
-const { plan, viewport, tool, selection, issues } = editor;
+const { plan, viewport, tool, selection, issues, scan } = editor;
+const { underlay, measure } = scan;
 
 /** Rooms snap to 10 cm and 45°, furniture to 1 cm. Hold Alt to place freely. */
 const ROOM_SNAP = 100;
@@ -103,7 +106,8 @@ const blocks = computed(() =>
 // --- interaction ---------------------------------------------------------------------
 type Drag =
   | { kind: "pan"; start: Point; offset: Point }
-  | { kind: "furniture"; id: string; start: Point; origin: Point; before: Plan };
+  | { kind: "furniture"; id: string; start: Point; origin: Point; before: Plan }
+  | { kind: "underlay"; start: Point; origin: Point; before: Plan };
 let drag: Drag | undefined;
 
 function onWheel(e: WheelEvent) {
@@ -117,10 +121,20 @@ function onWheel(e: WheelEvent) {
 
 function onPointerDown(e: PointerEvent) {
   svg.value!.setPointerCapture(e.pointerId);
-  if (e.button === 1 || (e.button === 0 && e.shiftKey && tool.value === "select"))
-    return startPan(e);
+  if (e.button === 1 || (e.button === 0 && e.shiftKey && tool.value !== "room")) return startPan(e);
   if (e.button !== 0) return;
   if (tool.value === "room") return addDraftPoint(e);
+  if (tool.value === "measure") return addMeasurePoint(e);
+  if (tool.value === "detect") return void detectRoom(e);
+  if (tool.value === "align" && underlay.value) {
+    drag = {
+      kind: "underlay",
+      start: worldPoint(e),
+      origin: underlay.value.origin,
+      before: plan.value,
+    };
+    return;
+  }
 
   const target = (e.target as Element).closest<SVGElement>("[data-kind]");
   const kind = target?.dataset.kind;
@@ -155,6 +169,7 @@ function draftTarget(e: PointerEvent): Point {
 
 function onPointerMove(e: PointerEvent) {
   cursor.value = draftTarget(e);
+  worldFree.value = worldPoint(e);
   if (!drag) return;
   if (drag.kind === "pan") {
     const p = screenPoint(e);
@@ -169,6 +184,12 @@ function onPointerMove(e: PointerEvent) {
     x: drag.origin.x + world.x - drag.start.x,
     y: drag.origin.y + world.y - drag.start.y,
   };
+  if (drag.kind === "underlay") {
+    if (!underlay.value) return;
+    const origin = { x: Math.round(moved.x), y: Math.round(moved.y) };
+    editor.preview({ ...plan.value, underlay: { ...underlay.value, origin } });
+    return;
+  }
   const position = e.altKey ? moved : snapPoint(moved, FURNITURE_SNAP);
   const id = drag.id;
   dragging.value = id;
@@ -179,7 +200,7 @@ function onPointerMove(e: PointerEvent) {
 }
 
 function onPointerUp() {
-  if (drag?.kind === "furniture") editor.commitFrom(drag.before);
+  if (drag?.kind === "furniture" || drag?.kind === "underlay") editor.commitFrom(drag.before);
   drag = undefined;
   dragging.value = undefined;
 }
@@ -205,6 +226,82 @@ function finishRoom() {
 
 watch(tool, (t) => t !== "room" && (draft.value = []));
 
+// --- floor plan scan ----------------------------------------------------------------------
+/** The scan in plan coordinates, for the <image> under the rooms. */
+const underlayBox = computed(() => {
+  const u = underlay.value;
+  return (
+    u && { x: u.origin.x, y: u.origin.y, width: u.width * u.mmPerPx, height: u.height * u.mmPerPx }
+  );
+});
+
+/** Picks the ends of a known length; a third click starts a new measurement. */
+function addMeasurePoint(e: PointerEvent) {
+  const u = underlay.value;
+  if (!u) return;
+  const p = planToUnderlay(u, worldPoint(e));
+  measure.value = measure.value.length >= 2 ? [p] : [...measure.value, p];
+}
+
+const measureLine = computed(() => {
+  const u = underlay.value;
+  if (!u || tool.value !== "measure") return undefined;
+  const ends = measure.value.map((p) => underlayToPlan(u, p));
+  const live = ends.length === 1 && cursor.value ? [ends[0]!, worldFree.value!] : [];
+  return { ends, placed: ends.length === 2 ? pointsAttr(ends) : "", live: pointsAttr(live) };
+});
+/** The pointer without snapping: measuring and recognising work on the image, not the grid. */
+const worldFree = ref<Point>();
+
+async function detectRoom(e: PointerEvent) {
+  const world = worldPoint(e);
+  const existing = plan.value.rooms.find((r) => containsPoint(r.outline, world));
+  if (existing) {
+    scan.note.value = `Hier liegt schon „${existing.name}“. Klick in einen anderen Raum.`;
+    return;
+  }
+  scan.note.value = undefined;
+  const result = await scan.recognise(world);
+  if (result.ok) {
+    const room = editor.createRoom(result.outline, true);
+    const sqm = (area(room.outline) / 1e6).toFixed(1).replace(".", ",");
+    scan.note.value = `„${room.name}“ erkannt, ${sqm} m². Passt die Form nicht, nimm sie mit ⌘Z zurück.`;
+    return;
+  }
+  scan.note.value = {
+    "on-wall": "Da ist eine Wand. Klick in die freie Fläche des Raums.",
+    open: "Um diese Stelle ist kein geschlossener Raum zu erkennen. Zeichne ihn mit „Raum zeichnen“ nach.",
+    "too-small":
+      "Die Fläche ist kleiner als 1 m², vermutlich ein Möbel oder eine Beschriftung. Klick in die freie Fläche des Raums.",
+    outside: "Klick auf die Vorlage.",
+    failed:
+      "Die Vorlage konnte nicht ausgewertet werden. Zeichne den Raum mit „Raum zeichnen“ nach.",
+  }[result.reason];
+}
+watch(tool, () => (scan.note.value = undefined));
+
+const scanHint = computed(() => {
+  if (tool.value === "measure")
+    return {
+      text: [
+        "Klick den Anfang einer Strecke, deren Länge du kennst, zum Beispiel einer bemaßten Wand.",
+        "Klick das Ende der Strecke.",
+        "Gib rechts ein, wie lang die Strecke ist.",
+      ][Math.min(measure.value.length, 2)],
+      aside: "Esc bricht ab",
+    };
+  if (tool.value === "detect")
+    return scan.analysing.value
+      ? { text: "Die Vorlage wird ausgewertet …" }
+      : {
+          text: scan.note.value ?? "Klick in einen Raum auf der Vorlage.",
+          aside: scan.note.value ? undefined : "Esc beendet",
+        };
+  if (tool.value === "align")
+    return { text: "Zieh die Vorlage an ihren Platz.", aside: "Esc beendet" };
+  return undefined;
+});
+
 // --- keyboard ------------------------------------------------------------------------
 function onKeyDown(e: KeyboardEvent) {
   if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
@@ -225,6 +322,11 @@ function onKeyDown(e: KeyboardEvent) {
     if (e.key === "Backspace") return (draft.value = draft.value.slice(0, -1));
     return;
   }
+  if (tool.value === "measure" && measure.value.length && e.key === "Escape")
+    return (measure.value = []);
+  if (tool.value === "measure" && e.key === "Backspace")
+    return (measure.value = measure.value.slice(0, -1));
+  if (SCAN_TOOLS.includes(tool.value) && e.key === "Escape") return (tool.value = "select");
   if (e.key === "Escape") return (selection.value = undefined);
   if (e.key === "Delete" || e.key === "Backspace") return editor.deleteSelected();
   if (key === "r" && !mod) return editor.rotateSelected(e.shiftKey ? -90 : 90);
@@ -445,6 +547,23 @@ const isSelectedRoom = (id: string) =>
     <rect width="100%" height="100%" fill="url(#grid)" />
 
     <g :transform="worldTransform">
+      <template v-if="underlayBox && scan.visible.value">
+        <image
+          v-if="scan.imageUrl.value"
+          :href="scan.imageUrl.value"
+          v-bind="underlayBox"
+          preserveAspectRatio="none"
+          class="underlay"
+          :style="{ opacity: scan.opacity.value }"
+        />
+        <!-- Line form for state: a dashed frame while the scale is still a guess. -->
+        <rect
+          v-if="!underlay!.calibrated || tool === 'align'"
+          v-bind="underlayBox"
+          class="underlay-frame"
+          :class="{ provisional: !underlay!.calibrated }"
+        />
+      </template>
       <polygon
         v-for="(room, index) in plan.rooms"
         :key="room.id"
@@ -484,6 +603,18 @@ const isSelectedRoom = (id: string) =>
 
       <polyline v-if="draft.length > 1" :points="draftPreview.placed" class="draft" />
       <polyline v-if="draftPreview.live" :points="draftPreview.live" class="draft live" />
+      <template v-if="measureLine">
+        <polyline v-if="measureLine.placed" :points="measureLine.placed" class="measure" />
+        <polyline v-if="measureLine.live" :points="measureLine.live" class="measure live" />
+        <circle
+          v-for="(p, i) in measureLine.ends"
+          :key="`m${i}`"
+          :cx="p.x"
+          :cy="p.y"
+          :r="5 / viewport.scale"
+          class="draft-point first"
+        />
+      </template>
       <circle
         v-for="(p, i) in draft"
         :key="i"
@@ -547,10 +678,15 @@ const isSelectedRoom = (id: string) =>
     }}
     <span>Esc bricht ab · Alt ohne Raster</span>
   </p>
+  <p v-else-if="scanHint" class="hint" role="status">
+    {{ scanHint.text }}
+    <span v-if="scanHint.aside">{{ scanHint.aside }}</span>
+  </p>
 </template>
 
 <style scoped>
 .hint {
+  max-width: min(38rem, calc(100% - 3rem));
   position: absolute;
   top: 1rem;
   left: 1.5rem;
@@ -565,6 +701,19 @@ const isSelectedRoom = (id: string) =>
   margin-left: 0.75rem;
   color: var(--ink-soft);
 }
+@media (max-width: 760px) {
+  /* The zoom group sits top-right on phones; the hint keeps clear of it. */
+  .hint {
+    top: 3.75rem;
+    left: 0.75rem;
+    max-width: calc(100% - 1.5rem);
+    font-size: 0.8125rem;
+  }
+  .hint span {
+    display: block;
+    margin-left: 0;
+  }
+}
 .canvas {
   display: block;
   width: 100%;
@@ -573,8 +722,39 @@ const isSelectedRoom = (id: string) =>
   user-select: none;
   cursor: grab;
 }
-.canvas.tool-room {
+.canvas.tool-room,
+.canvas.tool-measure,
+.canvas.tool-detect {
   cursor: crosshair;
+}
+.canvas.tool-align {
+  cursor: move;
+}
+/* The scan sits under the rooms in grey, multiplied into the ground so the grid shows through. */
+.underlay {
+  filter: grayscale(1);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.underlay-frame {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.underlay-frame.provisional {
+  stroke-dasharray: 8 5;
+}
+.measure {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.measure.live {
+  stroke-width: 2;
+  stroke-dasharray: 8 5;
 }
 .grid-line {
   fill: none;
