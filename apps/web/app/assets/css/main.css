@@ -1,36 +1,239 @@
+/* Body: Comfortaa (variable, 300–700). Headings: Baumans (one weight). Both self-hosted. */
+@font-face {
+  font-family: "Comfortaa";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("../fonts/comfortaa-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "Comfortaa";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("../fonts/comfortaa-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Baumans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/baumans-400-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
-  font-family: system-ui, sans-serif;
-  color-scheme: light dark;
-  --border: color-mix(in srgb, currentColor 20%, transparent);
+  /* Bauhaus render and ink */
+  --ground: #f4f4f1;
+  --paper: #ffffff;
+  --ink: #111111;
+  --ink-soft: #4a4a47;
+  --rule: #d6d6d1;
+  --grid: rgb(17 17 17 / 0.07);
+  /* Primary planes */
+  --yellow: #f2c230;
+  --blue: #2c5aa0;
+  --red: #d8342a;
+  --grey: #b9b9b4;
+  --side: #cfcfca;
+  --top-face: #e6e6e1;
+
+  --font: "Comfortaa", system-ui, sans-serif;
+  --font-display: "Baumans", "Comfortaa", system-ui, sans-serif;
+  --rule-heavy: 3px solid var(--ink);
+  --rule-thin: 1px solid var(--ink);
+  --focus: 0 0 0 3px var(--yellow), 0 0 0 4px var(--ink);
+
+  color-scheme: light;
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--ground);
+  font-variant-numeric: tabular-nums;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 body {
   margin: 0;
 }
-.page {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 2rem 1rem;
+::selection {
+  background: var(--yellow);
+  color: var(--ink);
 }
-.lead {
-  opacity: 0.7;
+a {
+  color: inherit;
+  text-decoration-color: var(--blue);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }
-.create {
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 400;
+  line-height: 1.15;
+}
+/* Main headings and the brand carry the display face. */
+h1,
+.display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+/* --- akaza-ui: buttons ---------------------------------------------------- */
+.akaza-button {
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--rule-thin);
+  border-radius: 0;
+  padding: 0.5rem 0.9rem;
+  min-height: 2.5rem;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+.akaza-button:hover:not(:disabled, [data-akaza-disabled]) {
+  background: var(--ground);
+}
+.akaza-button:active:not(:disabled, [data-akaza-disabled]) {
+  background: var(--top-face);
+}
+.akaza-button:disabled,
+.akaza-button[data-akaza-disabled] {
+  color: #8c8c88;
+  border-color: #a8a8a3;
+  cursor: default;
+}
+.akaza-button.primary {
+  background: var(--yellow);
+}
+.akaza-button.primary:hover:not(:disabled, [data-akaza-disabled]) {
+  background: #e5b421;
+}
+.akaza-button.ink {
+  background: var(--ink);
+  color: var(--paper);
+}
+.akaza-button.ink:hover:not(:disabled, [data-akaza-disabled]) {
+  background: #2a2a2a;
+}
+
+/* --- akaza-ui: toggle group (segmented tools) ------------------------------ */
+.akaza-toggle-group {
+  border: var(--rule-thin);
+}
+.akaza-toggle-group-item {
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  border-left: var(--rule-thin);
+  padding: 0 1.1rem;
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+.akaza-toggle-group-item:first-of-type {
+  border-left: 0;
+}
+.akaza-toggle-group-item:hover:not([aria-pressed="true"]) {
+  background: var(--ground);
+}
+.akaza-toggle-group-item[aria-pressed="true"] {
+  background: var(--yellow);
+}
+
+/* --- akaza-ui: fields ------------------------------------------------------- */
+.akaza-field {
   display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  margin: 1.5rem 0;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
 }
-.create input {
-  flex: 1;
-  padding: 0.5rem;
+.akaza-field-label {
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
-.projects {
-  list-style: none;
+.akaza-field-description {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+.akaza-field-error {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.akaza-input,
+.akaza-number-field-input {
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--rule-thin);
+  border-radius: 0;
+  padding: 0.45rem 0.6rem;
+  min-height: 2.5rem;
+  width: 100%;
+  min-width: 0;
+}
+.akaza-input::placeholder {
+  color: #77776f;
+}
+.akaza-input[data-akaza-invalid],
+.akaza-number-field[data-akaza-invalid] .akaza-number-field-input {
+  border-width: 2px;
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 6px,
+    rgb(17 17 17 / 0.08) 6px 8px
+  );
+}
+.akaza-number-field {
+  display: flex;
+  min-width: 0;
+}
+.akaza-number-field-input {
+  text-align: center;
+  border-left: 0;
+  border-right: 0;
+  padding-inline: 0;
+}
+.akaza-number-field-decrement,
+.akaza-number-field-increment {
+  flex: 0 0 1.75rem;
+  min-height: 2.5rem;
+  font: inherit;
+  font-size: 1.125rem;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--rule-thin);
+  border-radius: 0;
   padding: 0;
+  cursor: pointer;
 }
-.projects li {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--border);
+.akaza-number-field-decrement:hover,
+.akaza-number-field-increment:hover {
+  background: var(--ground);
 }

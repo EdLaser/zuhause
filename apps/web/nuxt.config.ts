@@ -2,12 +2,15 @@
 export default defineNuxtConfig({
   compatibilityDate: "2026-12-01",
   devtools: { enabled: true },
+  // Headless components: behaviour, a11y and structural CSS only; all visuals are ours.
+  modules: ["akaza-ui/nuxt"],
   // Client-side app: the editor needs no server rendering, and a static build
   // (`nuxt generate`) is what native iOS/Android shells will wrap later.
   ssr: false,
   css: ["~/assets/css/main.css"],
   app: {
     head: {
+      htmlAttrs: { lang: "de" },
       title: "zuhause",
       meta: [
         { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
