@@ -3,6 +3,7 @@ import {
   area,
   containsPoint,
   footprint,
+  outerWalls,
   snapAngle,
   snapPoint,
   type FurnitureItem,
@@ -17,8 +18,6 @@ const { plan, viewport, tool, selection, issues } = editor;
 const ROOM_SNAP = 100;
 const FURNITURE_SNAP = 10;
 const CLOSE_DISTANCE_PX = 12;
-/** Height drawn as an up-right extrusion: this share of the real height, in plan millimetres. */
-const EXTRUSION = 0.1;
 
 const svg = ref<SVGSVGElement>();
 const cursor = ref<Point>();
@@ -84,6 +83,13 @@ function block(item: FurnitureItem) {
     faces: faces.filter((f) => f.visible).map((f) => pointsAttr(f.points)),
   };
 }
+
+/** Unshared wall stretches, drawn heavier so the apartment's shell reads as architecture. */
+const shell = computed(() =>
+  outerWalls(plan.value.rooms.map((r) => r.outline))
+    .map((s) => `M${s.a.x} ${s.a.y}L${s.b.x} ${s.b.y}`)
+    .join(""),
+);
 
 const blocks = computed(() =>
   plan.value.furniture.map((item) => ({
@@ -474,6 +480,7 @@ const isSelectedRoom = (id: string) =>
         class="walls"
         :class="{ selected: isSelectedRoom(room.id) }"
       />
+      <path v-if="shell" :d="shell" class="shell" />
 
       <polyline v-if="draft.length > 1" :points="draftPreview.placed" class="draft" />
       <polyline v-if="draftPreview.live" :points="draftPreview.live" class="draft live" />
@@ -585,7 +592,16 @@ const isSelectedRoom = (id: string) =>
   pointer-events: none;
 }
 .walls.selected {
-  stroke-width: 4;
+  stroke-width: 3.5;
+}
+/* Line weight hierarchy: outer walls 6px, inner walls 1.5px (3.5px for the selected room). */
+.shell {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 6;
+  stroke-linecap: square;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
 }
 .piece {
   cursor: move;

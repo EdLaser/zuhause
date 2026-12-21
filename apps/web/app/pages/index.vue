@@ -60,8 +60,17 @@ useHead({ title: "Projekte · zuhause" });
       <ul v-if="projects?.length" class="projects">
         <li v-for="p in projects" :key="p.id">
           <NuxtLink :to="`/projects/${p.id}`">
+            <span class="plan">
+              <PlanThumb
+                v-if="p.plan.rooms.length"
+                :rooms="p.plan.rooms.map((r, i) => ({ outline: r.outline, plane: i }))"
+                :mm-per-px="PLAN_THUMB_MM_PER_PX"
+                shell
+              />
+              <span v-else class="no-plan">Noch kein Raum</span>
+            </span>
             <strong>{{ p.name }}</strong>
-            <span
+            <span class="meta"
               >{{ p.plan.rooms.length }} Räume · {{ sqm(p) }} m² ·
               {{ p.plan.furniture.length }} Möbel</span
             >
@@ -130,8 +139,9 @@ h1 {
 }
 .projects a {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.15rem 1rem;
+  grid-template-columns: 8.5rem 1fr auto;
+  align-items: start;
+  gap: 0.15rem 1.25rem;
   padding: 1rem 0;
   border-bottom: var(--rule-thin);
   text-decoration: none;
@@ -142,16 +152,64 @@ h1 {
   text-decoration-thickness: 3px;
 }
 .projects strong {
+  grid-row: 1;
+  grid-column: 2;
+  align-self: end;
   font-size: 1.25rem;
   font-weight: 500;
 }
 .projects span {
   color: var(--ink-soft);
 }
+.projects .plan {
+  grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 5rem;
+  overflow: hidden;
+  color: var(--ink-soft);
+}
+.projects .meta {
+  grid-row: 2;
+  grid-column: 2;
+}
+.projects .no-plan {
+  font-size: 0.8125rem;
+}
 .projects .date {
   grid-row: 1;
-  grid-column: 2;
+  grid-column: 3;
   align-self: center;
+}
+@media (max-width: 560px) {
+  .projects a {
+    grid-template-columns: 1fr auto;
+  }
+  .projects .plan:has(.no-plan) {
+    display: none;
+  }
+  .projects .plan {
+    min-height: 0;
+    grid-row: auto;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    margin-bottom: 0.5rem;
+  }
+  .projects strong,
+  .projects .meta {
+    grid-column: 1;
+  }
+  .projects strong {
+    grid-row: 2;
+  }
+  .projects .meta {
+    grid-row: 3;
+  }
+  .projects .date {
+    grid-row: 2;
+    grid-column: 2;
+  }
 }
 .empty {
   margin-top: 2.5rem;

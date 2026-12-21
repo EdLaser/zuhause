@@ -50,6 +50,17 @@ function addPiece() {
   form.url = "";
 }
 
+function addFromLibrary(piece: LibraryPiece) {
+  editor.createFurniture({
+    name: piece.name,
+    dimensions: { ...piece.dimensions },
+    source: { type: "manual" },
+  });
+}
+
+/** Room thumbnails share the project list's scale (1 px = 12 cm), so rooms compare by size. */
+const ROOM_THUMB_MM_PER_PX = PLAN_THUMB_MM_PER_PX;
+
 // --- inspector ------------------------------------------------------------------------
 type Dim = "width" | "depth" | "height";
 const dimLabels: Record<Dim, string> = { width: "Breite", depth: "Tiefe", height: "Höhe" };
@@ -100,8 +111,11 @@ const addSection = ref<HTMLElement>();
 watch(tool, async (t) => {
   if (t !== "furniture") return;
   await nextTick();
-  addSection.value?.scrollIntoView({ block: "nearest" });
-  addSection.value?.querySelector<HTMLInputElement>("input:not(:disabled)")?.focus();
+  // The raised section opens the panel: show it from its top, library first.
+  addSection.value?.scrollIntoView({ block: "start" });
+  addSection.value
+    ?.querySelector<HTMLInputElement>("input:not(:disabled)")
+    ?.focus({ preventScroll: true });
 });
 </script>
 
@@ -256,7 +270,12 @@ watch(tool, async (t) => {
             :aria-pressed="selection?.kind === 'room' && selection.id === room.id"
             @click="editor.fitRoom(room.id)"
           >
-            <i class="chip" :style="{ background: roomPlane(index).fill }" />
+            <span class="thumb-cell">
+              <PlanThumb
+                :rooms="[{ outline: room.outline, plane: index }]"
+                :mm-per-px="ROOM_THUMB_MM_PER_PX"
+              />
+            </span>
             <span>{{ room.name }}</span>
             <span class="num">{{ sqm(room.outline) }} m²</span>
           </button>
@@ -274,8 +293,10 @@ watch(tool, async (t) => {
       <p v-if="!plan.rooms.length" class="empty">
         Zeichne zuerst einen Raum, dann stellst du Möbel hinein.
       </p>
+      <EditorFurnitureLibrary :disabled="!plan.rooms.length" @pick="addFromLibrary" />
       <form class="form" novalidate @submit.prevent="addPiece">
         <fieldset :disabled="!plan.rooms.length">
+          <h3 class="sec-title">Eigene Maße</h3>
           <Field label="Name">
             <Input v-model="form.name" placeholder="z. B. Sofa" />
           </Field>
@@ -406,6 +427,9 @@ h2:not(.sec-title) {
   flex: 1 0 auto;
   margin: 0 -1px -1px 0;
 }
+.form {
+  padding-top: 0.5rem;
+}
 .form fieldset {
   display: flex;
   flex-direction: column;
@@ -438,7 +462,7 @@ h2:not(.sec-title) {
 }
 .row {
   display: grid;
-  grid-template-columns: 1rem 1fr auto;
+  grid-template-columns: 4.5rem 1fr auto;
   gap: 0.6rem;
   align-items: center;
   width: 100%;
@@ -450,6 +474,11 @@ h2:not(.sec-title) {
   border: 0;
   border-bottom: 1px solid var(--rule);
   cursor: pointer;
+}
+.thumb-cell {
+  display: flex;
+  align-items: center;
+  min-height: 1.25rem;
 }
 .row[aria-pressed="true"] span:not(.num) {
   font-weight: 600;
