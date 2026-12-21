@@ -9,8 +9,9 @@
     "build": "nuxt build",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "typecheck": "nuxt typecheck",
-    "test": "bun test --pass-with-no-tests"
+    "typecheck": "nuxt typecheck && tsc -p e2e",
+    "test": "bun test --pass-with-no-tests ./app",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@zuhause/core": "workspace:*",
@@ -22,6 +23,7 @@
     "vue-router": "^5.7.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/three": "^0.187.0",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.4.4"
