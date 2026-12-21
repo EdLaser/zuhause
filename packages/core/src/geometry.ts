@@ -194,3 +194,56 @@ export function protrusion(outline: readonly Point[], shape: readonly Point[]): 
   }
   return max;
 }
+
+export interface Segment {
+  a: Point;
+  b: Point;
+}
+
+/**
+ * The outer walls of a set of rooms: every stretch of a room edge that no other room shares.
+ * Edges count as shared where another room's edge lies on the same line (within `tolerance` mm)
+ * and overlaps it, so a wall shared only in part is split into its outer and inner stretches.
+ */
+export function outerWalls(outlines: readonly (readonly Point[])[], tolerance = 1): Segment[] {
+  const edges = outlines.map((outline) =>
+    outline.map((a, i) => ({ a, b: outline[(i + 1) % outline.length]! })),
+  );
+  const result: Segment[] = [];
+  edges.forEach((own, roomIndex) => {
+    for (const { a, b } of own) {
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      if (length <= tolerance) continue;
+      const u = { x: (b.x - a.x) / length, y: (b.y - a.y) / length };
+      const along = (p: Point) => (p.x - a.x) * u.x + (p.y - a.y) * u.y;
+      const off = (p: Point) => Math.abs((p.x - a.x) * u.y - (p.y - a.y) * u.x);
+
+      const covered: Array<[number, number]> = [];
+      edges.forEach((other, otherIndex) => {
+        if (otherIndex === roomIndex) return;
+        for (const e of other) {
+          if (off(e.a) > tolerance || off(e.b) > tolerance) continue;
+          const t0 = Math.max(0, Math.min(along(e.a), along(e.b)));
+          const t1 = Math.min(length, Math.max(along(e.a), along(e.b)));
+          if (t1 - t0 > tolerance) covered.push([t0, t1]);
+        }
+      });
+      covered.sort((p, q) => p[0] - q[0]);
+
+      let from = 0;
+      const emit = (t0: number, t1: number) => {
+        if (t1 - t0 > tolerance)
+          result.push({
+            a: { x: a.x + u.x * t0, y: a.y + u.y * t0 },
+            b: { x: a.x + u.x * t1, y: a.y + u.y * t1 },
+          });
+      };
+      for (const [t0, t1] of covered) {
+        if (t0 > from) emit(from, t0);
+        from = Math.max(from, t1);
+      }
+      emit(from, length);
+    }
+  });
+  return result;
+}
