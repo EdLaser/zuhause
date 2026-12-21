@@ -1,0 +1,36 @@
+{
+  "name": "zuhause",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "services/*",
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "prepare": "sh scripts/setup-hooks.sh",
+    "dev": "bun run --filter '@zuhause/web' --filter '@zuhause/api' dev",
+    "dev:web": "bun run --filter '@zuhause/web' dev",
+    "dev:api": "bun run --filter '@zuhause/api' dev",
+    "build": "bun run --filter '*' build",
+    "typecheck": "bun run --filter '*' typecheck",
+    "test": "bun run --filter '*' test",
+    "lint": "oxlint --deny-warnings",
+    "lint:fix": "oxlint --fix",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "check": "bun run fmt:check && bun run lint && bun run typecheck && bun run test",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:generate": "bun run --filter '@zuhause/api' db:generate",
+    "db:migrate": "bun run --filter '@zuhause/api' db:migrate",
+    "db:studio": "bun run --filter '@zuhause/api' db:studio"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "typescript": "^7.1.2"
+  },
+  "packageManager": "bun@1.4.5"
+}

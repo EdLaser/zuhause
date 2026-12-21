@@ -2,10 +2,10 @@
 
 ## Setup
 
-After cloning, enable the repository's git hooks once:
+After cloning, install dependencies. This also enables the git hooks:
 
 ```sh
-./scripts/setup-hooks.sh
+bun install
 ```
 
 This sets `core.hooksPath` to `.githooks/`, which holds the versioned hooks.
@@ -24,19 +24,19 @@ and the PR title again.
 <optional footer(s)>
 ```
 
-| Type       | Use for                                             |
-| ---------- | --------------------------------------------------- |
-| `feat`     | A new user-facing feature                           |
-| `fix`      | A bug fix                                           |
-| `docs`     | Documentation only                                  |
-| `style`    | Formatting, no code change                          |
+| Type       | Use for                                                 |
+| ---------- | ------------------------------------------------------- |
+| `feat`     | A new user-facing feature                               |
+| `fix`      | A bug fix                                               |
+| `docs`     | Documentation only                                      |
+| `style`    | Formatting, no code change                              |
 | `refactor` | Code change that neither fixes a bug nor adds a feature |
-| `perf`     | Performance improvement                             |
-| `test`     | Adding or fixing tests                              |
-| `build`    | Build system or dependencies                        |
-| `ci`       | CI configuration                                    |
-| `chore`    | Maintenance that fits nowhere else                  |
-| `revert`   | Reverting a previous commit                         |
+| `perf`     | Performance improvement                                 |
+| `test`     | Adding or fixing tests                                  |
+| `build`    | Build system or dependencies                            |
+| `ci`       | CI configuration                                        |
+| `chore`    | Maintenance that fits nowhere else                      |
+| `revert`   | Reverting a previous commit                             |
 
 Rules: lowercase type, a space after the colon, no trailing period, header at
 most 100 characters, and a blank line before the body. Mark breaking changes
