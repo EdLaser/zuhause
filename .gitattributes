@@ -1,0 +1,11 @@
+* text=auto eol=lf
+
+# 3D models, textures and other binary assets
+*.glb  binary
+*.gltf text
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.ktx2 binary
+*.hdr  binary

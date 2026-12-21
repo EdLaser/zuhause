@@ -1,0 +1,41 @@
+name: Conventional Commits
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  commit-messages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check commit messages
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            range="$HEAD"; opts="--max-count=1"
+          else
+            range="$BASE..$HEAD"; opts=""
+          fi
+          status=0
+          for sha in $(git rev-list --no-merges $opts "$range"); do
+            git log -1 --format=%B "$sha" | sh scripts/check-commit-msg.sh - || { echo "↑ in commit $sha"; status=1; }
+          done
+          exit $status
+
+      # PRs are squash-merged, so the PR title becomes the commit on main.
+      - name: Check PR title
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$TITLE" | sh scripts/check-commit-msg.sh -
