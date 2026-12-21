@@ -54,9 +54,33 @@ export const FurnitureItem = z.object({
 });
 export type FurnitureItem = z.infer<typeof FurnitureItem>;
 
+/** Image types a floor plan scan is stored as. */
+export const UnderlayMime = z.enum(["image/png", "image/jpeg", "image/webp"]);
+export type UnderlayMime = z.infer<typeof UnderlayMime>;
+
+/**
+ * A floor plan image (photo, scan or rendered PDF page) laid under the plan, to trace or
+ * recognise rooms from. Its pixels map to the plan by `origin` and `mmPerPx`.
+ */
+export const Underlay = z.object({
+  /** The stored image, served by the API under the project. */
+  imageId: z.uuid(),
+  /** Image size in pixels. */
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  /** Plan position (mm) of the image's top-left corner. */
+  origin: Point,
+  /** Millimetres per image pixel. */
+  mmPerPx: z.number().positive(),
+  /** False until the person measured one known length; until then `mmPerPx` is a guess. */
+  calibrated: z.boolean(),
+});
+export type Underlay = z.infer<typeof Underlay>;
+
 export const Plan = z.object({
   rooms: z.array(Room),
   furniture: z.array(FurnitureItem),
+  underlay: Underlay.optional(),
 });
 export type Plan = z.infer<typeof Plan>;
 

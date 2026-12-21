@@ -2,3 +2,4 @@ export * from "./schema.ts";
 export * from "./geometry.ts";
 export * from "./plan.ts";
 export * from "./catalog.ts";
+export * from "./scan.ts";
