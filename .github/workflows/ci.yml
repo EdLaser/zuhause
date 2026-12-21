@@ -31,6 +31,9 @@ jobs:
       DATABASE_URL: postgres://zuhause:zuhause@localhost:5433/zuhause
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The full history, so pull requests can compare against their base branch.
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2.2.0
         with:
           bun-version-file: package.json
@@ -41,7 +44,13 @@ jobs:
         run: bun run lint
       - name: Typecheck
         run: bun run typecheck
+      # Pull requests run the unit tests their change can affect: tests of changed files and
+      # of everything importing them. Pushes to main run all of them.
+      - name: Test (affected)
+        if: github.event_name == 'pull_request'
+        run: bun run test:affected origin/${{ github.base_ref }}
       - name: Test
+        if: github.event_name != 'pull_request'
         run: bun run test
       - name: Migrations apply cleanly
         run: bun run db:migrate
@@ -54,3 +63,59 @@ jobs:
           }
       - name: Build
         run: bun run build
+
+  e2e:
+    name: End-to-end
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: zuhause
+          POSTGRES_PASSWORD: zuhause
+          POSTGRES_DB: zuhause
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U zuhause"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://zuhause:zuhause@localhost:5433/zuhause
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      # Pull requests run the specs that exercise what changed (see scripts/affected-tests.ts);
+      # pushes to main run all of them.
+      - name: Select specs
+        id: specs
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            specs=$(bun scripts/affected-tests.ts e2e "origin/${{ github.base_ref }}" | tr '\n' ' ')
+          else
+            specs="e2e"
+          fi
+          echo "Specs: ${specs:-none}"
+          echo "list=$specs" >> "$GITHUB_OUTPUT"
+      - name: Install Chromium
+        if: steps.specs.outputs.list != ''
+        working-directory: apps/web
+        run: bunx playwright install --with-deps chromium
+      - name: Migrate the database
+        if: steps.specs.outputs.list != ''
+        run: bun run db:migrate
+      - name: Run end-to-end tests
+        if: steps.specs.outputs.list != ''
+        working-directory: apps/web
+        run: bunx playwright test ${{ steps.specs.outputs.list }}
+      - name: Keep the report of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
