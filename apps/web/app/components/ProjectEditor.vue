@@ -1,0 +1,196 @@
+<script setup lang="ts">
+import type { Project } from "@zuhause/core";
+
+const props = defineProps<{ project: Project }>();
+const editor = usePlanEditor(props.project);
+provide(PlanEditorKey, editor);
+const { plan, selection, viewport, tool } = editor;
+
+// Deep links: ?piece=<id> or ?room=<id> select on load.
+const route = useRoute();
+onMounted(() => {
+  const piece = route.query.piece;
+  const room = route.query.room;
+  if (typeof piece === "string" && plan.value.furniture.some((f) => f.id === piece)) {
+    selection.value = { kind: "furniture", id: piece };
+  } else if (typeof room === "string" && plan.value.rooms.some((r) => r.id === room)) {
+    editor.fitRoom(room);
+  }
+});
+
+/** Scale bar of 0.5, 1, 2 or 5 m, whichever is closest to 100 px at the current zoom. */
+const scaleBar = computed(() => {
+  const lengths = [500, 1000, 2000, 5000];
+  const best = lengths.reduce((a, b) =>
+    Math.abs(b * viewport.value.scale - 100) < Math.abs(a * viewport.value.scale - 100) ? b : a,
+  );
+  return {
+    px: `${Math.round(best * viewport.value.scale)}px`,
+    label: best < 1000 ? "50 cm" : `${best / 1000} m`,
+  };
+});
+</script>
+
+<template>
+  <div class="editor">
+    <EditorToolbar class="bar" />
+    <nav v-if="plan.rooms.length" class="room-switch" aria-label="Räume">
+      <button
+        v-for="(room, index) in plan.rooms"
+        :key="room.id"
+        type="button"
+        :aria-pressed="selection?.kind === 'room' && selection.id === room.id"
+        @click="editor.fitRoom(room.id)"
+      >
+        <i :style="{ background: roomPlane(index).fill }" />{{ room.name }}
+      </button>
+    </nav>
+    <main class="stage">
+      <EditorPlanCanvas />
+      <div v-if="!plan.rooms.length && tool !== 'room'" class="start">
+        <h2 class="display">Zeichne deinen ersten Raum.</h2>
+        <p>
+          Klick die Ecken nacheinander ab. Wände rasten im 10-cm-Raster und in 45°-Schritten ein.
+        </p>
+        <Button class="primary" @click="tool = 'room'">Raum zeichnen</Button>
+      </div>
+      <div class="scale" aria-hidden="true" :style="{ '--scale-px': scaleBar.px }">
+        <i />{{ scaleBar.label }}
+      </div>
+      <div class="zoom">
+        <Button aria-label="Verkleinern" @click="editor.zoomBy(1 / 1.25)">−</Button>
+        <Button aria-label="Vergrößern" @click="editor.zoomBy(1.25)">+</Button>
+        <Button @click="editor.fitView()">Einpassen</Button>
+      </div>
+    </main>
+    <EditorSidebar class="side" />
+  </div>
+</template>
+
+<style scoped>
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 25rem;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "bar bar" "stage side";
+  height: 100dvh;
+}
+.bar {
+  grid-area: bar;
+}
+.side {
+  grid-area: side;
+}
+.room-switch {
+  display: none;
+}
+.stage {
+  grid-area: stage;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--ground);
+}
+.start {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: min(26rem, calc(100% - 3rem));
+  padding: 1.5rem;
+  background: var(--paper);
+  border: var(--rule-heavy);
+}
+.start h2 {
+  margin: 0;
+  font-size: 1.875rem;
+  line-height: 1.15;
+}
+.start p {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+}
+.scale {
+  position: absolute;
+  left: 1.5rem;
+  bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  pointer-events: none;
+}
+.scale i {
+  display: block;
+  width: var(--scale-px, 100px);
+  height: 0.5rem;
+  border: 1px solid var(--ink);
+  background: linear-gradient(90deg, var(--ink) 50%, var(--paper) 50%);
+}
+.zoom {
+  position: absolute;
+  right: 1.5rem;
+  bottom: 1.25rem;
+  display: flex;
+}
+.zoom :deep(.akaza-button + .akaza-button) {
+  border-left: 0;
+}
+@media (max-width: 760px) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) 42%;
+    grid-template-areas: "bar" "rooms" "stage" "side";
+  }
+  /* The phone stage is narrow: zoom moves to the top so the scale bar keeps the bottom. */
+  .zoom {
+    top: 0.75rem;
+    right: 0.75rem;
+    bottom: auto;
+  }
+  .scale {
+    left: 0.75rem;
+    bottom: 0.75rem;
+  }
+  .side {
+    border-left: 0;
+    border-top: var(--rule-heavy);
+  }
+  .room-switch {
+    grid-area: rooms;
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    border-bottom: var(--rule-thin);
+    background: var(--paper);
+  }
+  .room-switch button {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    font: inherit;
+    font-size: 0.9375rem;
+    background: none;
+    border: 0;
+    border-right: var(--rule-thin);
+  }
+  .room-switch button[aria-pressed="true"] {
+    background: var(--yellow);
+  }
+  .room-switch i {
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 1px solid var(--ink);
+  }
+}
+</style>

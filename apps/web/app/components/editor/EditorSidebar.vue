@@ -1,0 +1,545 @@
+<script setup lang="ts">
+import { area, containsPoint, type FurnitureSource } from "@zuhause/core";
+
+const editor = useEditor();
+const { plan, issues, selectedFurniture, selectedRoom, focusRoom, selection, tool, unseen } =
+  editor;
+
+// --- add furniture -------------------------------------------------------------------
+const form = reactive({
+  name: "",
+  width: 200 as number | null,
+  depth: 90 as number | null,
+  height: 85 as number | null,
+  url: "",
+});
+const formError = ref<string>();
+
+function shopSource(url: string): FurnitureSource | undefined {
+  try {
+    const parsed = new URL(url);
+    if (!/^https?:$/.test(parsed.protocol)) return undefined;
+    return { type: "shop", shop: parsed.hostname.replace(/^www\./, ""), url: parsed.toString() };
+  } catch {
+    return undefined;
+  }
+}
+
+function addPiece() {
+  formError.value = undefined;
+  const name = form.name.trim();
+  const dims = [form.width, form.depth, form.height];
+  if (!name) return (formError.value = "Gib dem Möbel einen Namen, zum Beispiel „Sofa“.");
+  if (dims.some((d) => d === null || !(d > 0)))
+    return (formError.value = "Breite, Tiefe und Höhe müssen größer als 0 cm sein.");
+  const url = form.url.trim();
+  const source = url ? shopSource(url) : { type: "manual" as const };
+  if (!source)
+    return (formError.value = "Der Shop-Link ist keine gültige Adresse. Er beginnt mit https://");
+
+  editor.createFurniture({
+    name,
+    dimensions: {
+      width: cmToMm(form.width!),
+      depth: cmToMm(form.depth!),
+      height: cmToMm(form.height!),
+    },
+    source,
+  });
+  form.name = "";
+  form.url = "";
+}
+
+// --- inspector ------------------------------------------------------------------------
+type Dim = "width" | "depth" | "height";
+const dimLabels: Record<Dim, string> = { width: "Breite", depth: "Tiefe", height: "Höhe" };
+
+function setDimension(dim: Dim, cm: number | null) {
+  const item = selectedFurniture.value;
+  if (!item || cm === null || !(cm > 0)) return;
+  editor.changeFurniture(item.id, { dimensions: { ...item.dimensions, [dim]: cmToMm(cm) } });
+}
+function rename(value: string) {
+  const item = selectedFurniture.value;
+  if (item && value.trim()) editor.changeFurniture(item.id, { name: value.trim() });
+}
+function renameRoom(value: string) {
+  const room = selectedRoom.value;
+  if (room && value.trim()) editor.changeRoom(room.id, { name: value.trim() });
+}
+
+const verdict = computed(() =>
+  selectedFurniture.value
+    ? describePlacement(
+        selectedFurniture.value,
+        issues.value.get(selectedFurniture.value.id) ?? [],
+        plan.value,
+      )
+    : undefined,
+);
+
+const sqm = (outline: { x: number; y: number }[]) =>
+  (area(outline) / 1e6).toFixed(1).replace(".", ",");
+const totalArea = computed(
+  () => plan.value.rooms.reduce((sum, r) => sum + area(r.outline), 0) / 1e6,
+);
+
+// --- furniture table, scoped to the room in focus -------------------------------------
+const showAll = ref(false);
+watch(focusRoom, () => (showAll.value = false));
+const scope = computed(() => (showAll.value ? undefined : focusRoom.value));
+const listed = computed(() => {
+  const room = scope.value;
+  return room
+    ? plan.value.furniture.filter((f) => containsPoint(room.outline, f.position))
+    : plan.value.furniture;
+});
+
+// --- the Möbel tool brings the add form up and focuses it --------------------------------
+const addSection = ref<HTMLElement>();
+watch(tool, async (t) => {
+  if (t !== "furniture") return;
+  await nextTick();
+  addSection.value?.scrollIntoView({ block: "nearest" });
+  addSection.value?.querySelector<HTMLInputElement>("input:not(:disabled)")?.focus();
+});
+</script>
+
+<template>
+  <aside class="sidebar">
+    <section
+      v-if="selectedFurniture && verdict"
+      class="sec inspector"
+      aria-labelledby="inspector-title"
+    >
+      <h2 id="inspector-title" class="display">{{ selectedFurniture.name }}</h2>
+      <EditorPieceAxonometry
+        class="axo"
+        :dimensions="selectedFurniture.dimensions"
+        :invalid="!verdict.fits"
+      />
+
+      <div class="dims">
+        <Field
+          v-for="dim in ['width', 'depth', 'height'] as Dim[]"
+          :key="dim"
+          :label="`${dimLabels[dim]} (cm)`"
+        >
+          <NumberField
+            :model-value="mmToCm(selectedFurniture.dimensions[dim])"
+            :min="1"
+            :step="0.5"
+            :aria-label="`${dimLabels[dim]} in Zentimetern`"
+            @value-commit="(v: number | null) => setDimension(dim, v)"
+          />
+        </Field>
+      </div>
+
+      <p v-if="selectedFurniture.source.type === 'shop'" class="src">
+        Aus dem Shop
+        <a :href="selectedFurniture.source.url" target="_blank" rel="noopener noreferrer">{{
+          selectedFurniture.source.shop
+        }}</a>
+      </p>
+
+      <div class="verdict" :class="{ fits: verdict.fits }" role="status">
+        <strong class="display">{{ verdict.headline }}</strong>
+        <span v-for="finding in verdict.findings" :key="finding">{{ finding }}</span>
+        <span v-if="verdict.suggestion">{{ verdict.suggestion }}</span>
+      </div>
+
+      <div class="strip">
+        <Button class="primary" title="Drehen (R)" @click="editor.rotateSelected(90)"
+          >Drehen 90°</Button
+        >
+        <Button @click="editor.rotateSelected(-15)">−15°</Button>
+        <Button @click="editor.rotateSelected(15)">+15°</Button>
+        <Button title="Entfernen (Entf)" @click="editor.deleteSelected()">Entfernen</Button>
+      </div>
+
+      <Field label="Name" class="rename">
+        <Input
+          :model-value="selectedFurniture.name"
+          @change="rename(($event.target as HTMLInputElement).value)"
+        />
+      </Field>
+    </section>
+
+    <section v-else-if="selectedRoom" class="sec inspector" aria-labelledby="room-title">
+      <h2 id="room-title" class="display">{{ selectedRoom.name }}</h2>
+      <p class="meta">
+        {{ sqm(selectedRoom.outline) }} m² · {{ selectedRoom.outline.length }} Ecken
+      </p>
+      <div class="strip">
+        <Button @click="editor.fitRoom(selectedRoom.id)">Raum einpassen</Button>
+        <Button @click="editor.deleteSelected()">Raum entfernen</Button>
+      </div>
+      <Field label="Name">
+        <Input
+          :model-value="selectedRoom.name"
+          @change="renameRoom(($event.target as HTMLInputElement).value)"
+        />
+      </Field>
+    </section>
+
+    <section v-if="plan.furniture.length" class="sec" aria-labelledby="furniture-title">
+      <h2 id="furniture-title" class="sec-title">
+        {{ scope ? `Möbel · ${scope.name}` : "Möbel" }}
+        <button
+          v-if="focusRoom && (scope ? listed.length < plan.furniture.length : true)"
+          type="button"
+          class="meta scope"
+          @click="showAll = !showAll"
+        >
+          {{ scope ? `Alle ${plan.furniture.length} zeigen` : `Nur ${focusRoom.name}` }}
+        </button>
+      </h2>
+      <p v-if="!listed.length" class="empty">In diesem Raum steht noch nichts.</p>
+      <table v-else class="pieces">
+        <thead class="sr-only">
+          <tr>
+            <th>Markierung</th>
+            <th>Name</th>
+            <th>Maße</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="item in listed"
+            :key="item.id"
+            :class="{
+              bad: issues.has(item.id),
+              active: selection?.kind === 'furniture' && selection.id === item.id,
+              unseen: unseen.has(item.id),
+            }"
+            @mouseenter="editor.markSeen(item.id)"
+          >
+            <td class="c"><i class="chip" :class="{ ink: issues.has(item.id) }" /></td>
+            <td>
+              <button
+                type="button"
+                class="link"
+                @click="selection = { kind: 'furniture', id: item.id }"
+              >
+                {{ item.name }}
+              </button>
+            </td>
+            <td class="num">
+              {{ mmToCm(item.dimensions.width) }} × {{ mmToCm(item.dimensions.depth) }}
+            </td>
+            <td class="status">
+              {{ statusLabel(issues.get(item.id))
+              }}<span v-if="unseen.has(item.id)" class="new">neu</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="sec" aria-labelledby="rooms-title">
+      <h2 id="rooms-title" class="sec-title">
+        Räume <span class="meta">{{ totalArea.toFixed(1).replace(".", ",") }} m²</span>
+      </h2>
+      <p v-if="!plan.rooms.length" class="empty">
+        {{
+          tool === "room"
+            ? "Klick auf dem Plan die Ecken deines Raums ab."
+            : "Noch kein Raum gezeichnet."
+        }}
+      </p>
+      <ul v-else class="rooms">
+        <li v-for="(room, index) in plan.rooms" :key="room.id">
+          <button
+            type="button"
+            class="row"
+            :aria-pressed="selection?.kind === 'room' && selection.id === room.id"
+            @click="editor.fitRoom(room.id)"
+          >
+            <i class="chip" :style="{ background: roomPlane(index).fill }" />
+            <span>{{ room.name }}</span>
+            <span class="num">{{ sqm(room.outline) }} m²</span>
+          </button>
+        </li>
+      </ul>
+    </section>
+
+    <section
+      ref="addSection"
+      class="sec add"
+      :class="{ raised: tool === 'furniture' }"
+      aria-labelledby="add-title"
+    >
+      <h2 id="add-title" class="sec-title">Möbel hinzufügen</h2>
+      <p v-if="!plan.rooms.length" class="empty">
+        Zeichne zuerst einen Raum, dann stellst du Möbel hinein.
+      </p>
+      <form class="form" novalidate @submit.prevent="addPiece">
+        <fieldset :disabled="!plan.rooms.length">
+          <Field label="Name">
+            <Input v-model="form.name" placeholder="z. B. Sofa" />
+          </Field>
+          <div class="dims">
+            <Field label="Breite (cm)"
+              ><NumberField
+                v-model="form.width"
+                :min="1"
+                :step="0.5"
+                aria-label="Breite in Zentimetern"
+            /></Field>
+            <Field label="Tiefe (cm)"
+              ><NumberField
+                v-model="form.depth"
+                :min="1"
+                :step="0.5"
+                aria-label="Tiefe in Zentimetern"
+            /></Field>
+            <Field label="Höhe (cm)"
+              ><NumberField
+                v-model="form.height"
+                :min="1"
+                :step="0.5"
+                aria-label="Höhe in Zentimetern"
+            /></Field>
+          </div>
+          <Field label="Shop-Link" description="Optional. Der Link wird beim Möbel gespeichert.">
+            <Input v-model="form.url" type="url" placeholder="https://…" inputmode="url" />
+          </Field>
+          <p v-if="formError" class="error" role="alert">{{ formError }}</p>
+          <Button type="submit" class="ink">Ins Zimmer stellen</Button>
+        </fieldset>
+      </form>
+    </section>
+  </aside>
+</template>
+
+<style scoped>
+.sidebar {
+  /* Contains the absolutely positioned screen-reader table header, so it cannot stretch the page. */
+  position: relative;
+  overflow-y: auto;
+  background: var(--paper);
+  border-left: var(--rule-heavy);
+  display: flex;
+  flex-direction: column;
+}
+.sec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem 1.5rem 1.5rem;
+  border-bottom: var(--rule-thin);
+}
+.sec.raised {
+  order: -1;
+}
+.sec-title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sec-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+h2:not(.sec-title) {
+  font-size: 1.875rem;
+}
+.scope {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.meta {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-soft);
+}
+.dims {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.src {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.9rem 1rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.verdict strong {
+  font-size: 1.5rem;
+  font-weight: 400;
+  color: var(--yellow);
+}
+.verdict.fits {
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--rule-heavy);
+}
+.verdict.fits strong {
+  color: var(--ink);
+}
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+}
+.strip :deep(.akaza-button) {
+  flex: 1 0 auto;
+  margin: 0 -1px -1px 0;
+}
+.form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.form fieldset:disabled {
+  opacity: 0.45;
+}
+.error {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  border: 2px solid var(--ink);
+  padding: 0.5rem 0.6rem;
+}
+.empty {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+  max-width: 36ch;
+}
+.rooms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1rem 1fr auto;
+  gap: 0.6rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.5rem 0;
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  cursor: pointer;
+}
+.row[aria-pressed="true"] span:not(.num) {
+  font-weight: 600;
+}
+.chip {
+  display: block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+}
+.chip.ink {
+  background: var(--ink);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.pieces {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.pieces td {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: middle;
+}
+.pieces td.c {
+  width: 1.25rem;
+}
+.pieces td.num {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+  padding-right: 0.75rem;
+}
+.pieces td.status {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+  font-weight: 600;
+}
+.pieces tr.bad td.status {
+  text-decoration: underline double;
+}
+.pieces tr.active .link {
+  font-weight: 600;
+}
+.new {
+  margin-left: 0.35rem;
+  padding: 0 0.3rem;
+  background: var(--yellow);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-block;
+}
+.link {
+  display: block;
+  max-width: 13rem;
+  font: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 760px) {
+  /* On a phone the answer comes first: name, verdict, actions, then the numbers. */
+  .inspector .axo {
+    display: none;
+  }
+  .inspector .verdict,
+  .inspector .strip {
+    order: -1;
+  }
+  .inspector h2 {
+    order: -2;
+  }
+}
+</style>

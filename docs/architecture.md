@@ -47,8 +47,25 @@ database.
 ## Rendering
 
 - **2D editor:** SVG. Crisp at any zoom, easy hit-testing, and dimension labels
-  are plain text.
+  are plain text. Furniture is drawn as blocks extruded by their real height.
 - **3D view:** three.js, built from the same `Plan`.
+
+## UI components and design
+
+- Controls come from [akaza-ui](https://akaza-ui.com), a headless Vue library
+  registered via its Nuxt module (`akaza-ui/nuxt`). It provides behaviour,
+  accessibility and structural CSS only; every visual is ours, styled through
+  its `akaza-*` classes and `data-akaza-*` / `aria-*` state attributes in
+  `apps/web/app/assets/css/main.css`. It is an alpha release, so the version is
+  pinned exactly.
+- The visual system (Bauhaus architecture: primary colour planes, ink lines,
+  Baumans headings and Comfortaa body text) is recorded in `DESIGN.md` with
+  machine-readable tokens in `.impeccable/design.json`; product context in
+  `PRODUCT.md`.
+- UI copy is German. Fit verdicts come from `placementIssues` in
+  `@zuhause/core`, which measures overlaps and protrusions in millimetres, and
+  are phrased by `apps/web/app/utils/verdict.ts`.
+- Editor deep links: `/projects/<id>?piece=<id>` or `?room=<id>` select on load.
 
 ## Web app
 

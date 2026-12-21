@@ -136,3 +136,61 @@ export function findCollisions(items: readonly FurnitureItem[]): Array<[string, 
   }
   return collisions;
 }
+
+/**
+ * Minimum translation to separate two overlapping convex polygons (separating axis theorem).
+ * Returns the overlap depth and the unit direction in which `a` must move, or undefined
+ * when they do not overlap.
+ */
+export function overlapDepth(
+  a: readonly Point[],
+  b: readonly Point[],
+): { depth: number; direction: Point } | undefined {
+  let best: { depth: number; direction: Point } | undefined;
+  for (const polygon of [a, b]) {
+    for (let i = 0; i < polygon.length; i++) {
+      const p1 = polygon[i]!;
+      const p2 = polygon[(i + 1) % polygon.length]!;
+      const len = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      if (len < EPSILON) continue;
+      const axis = { x: (p1.y - p2.y) / len, y: (p2.x - p1.x) / len };
+      const [minA, maxA] = project(a, axis);
+      const [minB, maxB] = project(b, axis);
+      const pushNegative = maxA - minB;
+      const pushPositive = maxB - minA;
+      if (pushNegative <= EPSILON || pushPositive <= EPSILON) return undefined;
+      const depth = Math.min(pushNegative, pushPositive);
+      if (!best || depth < best.depth) {
+        const sign = pushNegative < pushPositive ? -1 : 1;
+        best = { depth, direction: { x: axis.x * sign, y: axis.y * sign } };
+      }
+    }
+  }
+  return best;
+}
+
+function distanceToSegment(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lengthSq = dx * dx + dy * dy;
+  const t =
+    lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSq));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/** How far the shape sticks out of the outline: the largest distance of an outside corner to the outline. */
+export function protrusion(outline: readonly Point[], shape: readonly Point[]): number {
+  let max = 0;
+  for (const p of shape) {
+    if (containsPoint(outline, p)) continue;
+    let nearest = Infinity;
+    for (let i = 0; i < outline.length; i++) {
+      nearest = Math.min(
+        nearest,
+        distanceToSegment(p, outline[i]!, outline[(i + 1) % outline.length]!),
+      );
+    }
+    max = Math.max(max, nearest);
+  }
+  return max;
+}

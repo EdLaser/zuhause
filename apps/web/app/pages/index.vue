@@ -1,50 +1,160 @@
 <script setup lang="ts">
-import type { Project } from "@zuhause/core";
+import { area, type Project } from "@zuhause/core";
 
 const api = useApi();
-const projects = ref<Project[]>([]);
+const projects = ref<Project[]>();
 const name = ref("");
 const error = ref<string>();
+const creating = ref(false);
 
 onMounted(async () => {
   try {
     projects.value = await api.listProjects();
-  } catch (e) {
-    error.value = (e as Error).message;
+  } catch {
+    error.value = "Die Projekte konnten nicht geladen werden. Läuft der Server?";
+    projects.value = [];
   }
 });
 
 async function create() {
   const trimmed = name.value.trim();
-  if (!trimmed) return;
+  if (!trimmed)
+    return (error.value = "Gib deinem Projekt einen Namen, zum Beispiel „Wohnung Gohlis“.");
+  creating.value = true;
+  error.value = undefined;
   try {
     const project = await api.createProject({ name: trimmed });
-    projects.value.unshift(project);
-    name.value = "";
-  } catch (e) {
-    error.value = (e as Error).message;
+    await navigateTo(`/projects/${project.id}`);
+  } catch {
+    error.value = "Das Projekt konnte nicht angelegt werden. Versuch es noch einmal.";
+  } finally {
+    creating.value = false;
   }
 }
+
+const sqm = (p: Project) =>
+  (p.plan.rooms.reduce((s, r) => s + area(r.outline), 0) / 1e6).toFixed(1).replace(".", ",");
+const updated = (iso: string) =>
+  new Date(iso).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
+
+useHead({ title: "Projekte · zuhause" });
 </script>
 
 <template>
-  <main class="page">
-    <h1>zuhause</h1>
-    <p class="lead">Plan the furniture and layout of your home.</p>
+  <div class="home">
+    <header class="top"><span class="brand display">zuhause</span></header>
+    <main class="page">
+      <h1>Deine Wohnungen</h1>
+      <p class="lead">
+        Zeichne deine Räume, stell Möbel mit echten Maßen hinein und sieh sofort, ob sie passen.
+      </p>
 
-    <form class="create" @submit.prevent="create">
-      <label for="project-name">New project</label>
-      <input id="project-name" v-model="name" placeholder="e.g. Flat in Leipzig" />
-      <button type="submit">Create</button>
-    </form>
+      <form class="create" novalidate @submit.prevent="create">
+        <Field label="Neues Projekt" class="grow">
+          <Input v-model="name" placeholder="z. B. Wohnung Gohlis" />
+        </Field>
+        <Button type="submit" class="primary" :loading="creating">Anlegen</Button>
+      </form>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-    <p v-if="error" role="alert">{{ error }}</p>
-
-    <ul class="projects">
-      <li v-for="p in projects" :key="p.id">
-        <strong>{{ p.name }}</strong>
-        <span>{{ p.plan.rooms.length }} rooms · {{ p.plan.furniture.length }} pieces</span>
-      </li>
-    </ul>
-  </main>
+      <ul v-if="projects?.length" class="projects">
+        <li v-for="p in projects" :key="p.id">
+          <NuxtLink :to="`/projects/${p.id}`">
+            <strong>{{ p.name }}</strong>
+            <span
+              >{{ p.plan.rooms.length }} Räume · {{ sqm(p) }} m² ·
+              {{ p.plan.furniture.length }} Möbel</span
+            >
+            <span class="date">{{ updated(p.updatedAt) }}</span>
+          </NuxtLink>
+        </li>
+      </ul>
+      <p v-else-if="projects" class="empty">
+        Noch kein Projekt. Leg oben eins an, dann zeichnest du den ersten Raum.
+      </p>
+    </main>
+  </div>
 </template>
+
+<style scoped>
+.top {
+  height: 4rem;
+  display: flex;
+  background: var(--paper);
+  border-bottom: var(--rule-heavy);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  padding: 0 1.5rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 1.625rem;
+  font-weight: 400;
+}
+.page {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 3.5rem 1.5rem;
+}
+h1 {
+  font-size: 3rem;
+}
+.lead {
+  margin: 0.75rem 0 2.5rem;
+  font-size: 1.125rem;
+  max-width: 48ch;
+  color: var(--ink-soft);
+}
+.create {
+  display: flex;
+  align-items: flex-end;
+}
+.create .grow {
+  flex: 1;
+}
+.create :deep(.akaza-button) {
+  border-left: 0;
+}
+.error {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.6rem;
+  border: 2px solid var(--ink);
+  font-weight: 500;
+}
+.projects {
+  list-style: none;
+  margin: 2.5rem 0 0;
+  padding: 0;
+  border-top: var(--rule-heavy);
+}
+.projects a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 1rem;
+  padding: 1rem 0;
+  border-bottom: var(--rule-thin);
+  text-decoration: none;
+}
+.projects a:hover strong {
+  text-decoration: underline;
+  text-decoration-color: var(--yellow);
+  text-decoration-thickness: 3px;
+}
+.projects strong {
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+.projects span {
+  color: var(--ink-soft);
+}
+.projects .date {
+  grid-row: 1;
+  grid-column: 2;
+  align-self: center;
+}
+.empty {
+  margin-top: 2.5rem;
+  color: var(--ink-soft);
+}
+</style>

@@ -1,0 +1,690 @@
+<script setup lang="ts">
+import {
+  area,
+  containsPoint,
+  footprint,
+  snapAngle,
+  snapPoint,
+  type FurnitureItem,
+  type Plan,
+  type Point,
+} from "@zuhause/core";
+
+const editor = useEditor();
+const { plan, viewport, tool, selection, issues } = editor;
+
+/** Rooms snap to 10 cm and 45°, furniture to 1 cm. Hold Alt to place freely. */
+const ROOM_SNAP = 100;
+const FURNITURE_SNAP = 10;
+const CLOSE_DISTANCE_PX = 12;
+/** Height drawn as an up-right extrusion: this share of the real height, in plan millimetres. */
+const EXTRUSION = 0.1;
+
+const svg = ref<SVGSVGElement>();
+const cursor = ref<Point>();
+const draft = ref<Point[]>([]);
+const dragging = ref<string>();
+
+// --- sizing -------------------------------------------------------------------------
+let observer: ResizeObserver | undefined;
+onMounted(() => {
+  observer = new ResizeObserver(([entry]) => {
+    if (entry)
+      editor.canvasSize.value = {
+        width: entry.contentRect.width,
+        height: entry.contentRect.height,
+      };
+  });
+  observer.observe(svg.value!);
+  const rect = svg.value!.getBoundingClientRect();
+  editor.canvasSize.value = { width: rect.width, height: rect.height };
+  editor.fitView();
+});
+onBeforeUnmount(() => observer?.disconnect());
+
+// --- coordinates ------------------------------------------------------------------
+function screenPoint(e: { clientX: number; clientY: number }): Point {
+  const rect = svg.value!.getBoundingClientRect();
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+const worldPoint = (e: PointerEvent | WheelEvent) => toWorld(viewport.value, screenPoint(e));
+const screen = (p: Point) => toScreen(viewport.value, p);
+const worldTransform = computed(
+  () =>
+    `translate(${viewport.value.offset.x} ${viewport.value.offset.y}) scale(${viewport.value.scale})`,
+);
+/** Hatch spacing stays 9 px on screen at any zoom. */
+const hatch = computed(() => 9 / viewport.value.scale);
+
+const grid = computed(() => {
+  const size = gridStep(viewport.value.scale) * viewport.value.scale;
+  const mod = (n: number) => ((n % size) + size) % size;
+  return { size, x: mod(viewport.value.offset.x), y: mod(viewport.value.offset.y) };
+});
+
+// --- drawing helpers ----------------------------------------------------------------
+const pointsAttr = (points: Point[]) => points.map((p) => `${p.x},${p.y}`).join(" ");
+
+/** Footprint plus the two visible side faces of the height extrusion. */
+function block(item: FurnitureItem) {
+  const base = footprint(item);
+  const o = item.dimensions.height * EXTRUSION;
+  const top = base.map((p) => ({ x: p.x + o, y: p.y - o }));
+  const faces = base.map((a, i) => {
+    const b = base[(i + 1) % base.length]!;
+    // The top sits up-right of the footprint, so the faces we see are the ones whose
+    // outward normal points down or left, away from the extrusion.
+    const nx = b.y - a.y;
+    const ny = a.x - b.x;
+    return { visible: nx - ny < 0, points: [a, b, top[(i + 1) % top.length]!, top[i]!] };
+  });
+  return {
+    base: pointsAttr(base),
+    top,
+    faces: faces.filter((f) => f.visible).map((f) => pointsAttr(f.points)),
+  };
+}
+
+const blocks = computed(() =>
+  plan.value.furniture.map((item) => ({
+    item,
+    ...block(item),
+    invalid: issues.value.has(item.id),
+    selected: selection.value?.kind === "furniture" && selection.value.id === item.id,
+  })),
+);
+
+// --- interaction ---------------------------------------------------------------------
+type Drag =
+  | { kind: "pan"; start: Point; offset: Point }
+  | { kind: "furniture"; id: string; start: Point; origin: Point; before: Plan };
+let drag: Drag | undefined;
+
+function onWheel(e: WheelEvent) {
+  e.preventDefault();
+  viewport.value = zoomAt(
+    viewport.value,
+    screenPoint(e),
+    Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)),
+  );
+}
+
+function onPointerDown(e: PointerEvent) {
+  svg.value!.setPointerCapture(e.pointerId);
+  if (e.button === 1 || (e.button === 0 && e.shiftKey && tool.value === "select"))
+    return startPan(e);
+  if (e.button !== 0) return;
+  if (tool.value === "room") return addDraftPoint(e);
+
+  const target = (e.target as Element).closest<SVGElement>("[data-kind]");
+  const kind = target?.dataset.kind;
+  const id = target?.dataset.id;
+  if (kind === "furniture" && id) {
+    selection.value = { kind: "furniture", id };
+    const item = plan.value.furniture.find((f) => f.id === id)!;
+    drag = {
+      kind: "furniture",
+      id,
+      start: worldPoint(e),
+      origin: item.position,
+      before: plan.value,
+    };
+    return;
+  }
+  selection.value = kind === "room" && id ? { kind: "room", id } : undefined;
+  startPan(e);
+}
+
+function startPan(e: PointerEvent) {
+  drag = { kind: "pan", start: screenPoint(e), offset: viewport.value.offset };
+}
+
+function draftTarget(e: PointerEvent): Point {
+  const world = worldPoint(e);
+  if (e.altKey) return world;
+  const last = draft.value.at(-1);
+  const p = snapPoint(world, ROOM_SNAP);
+  return last ? snapAngle(last, p, 45) : p;
+}
+
+function onPointerMove(e: PointerEvent) {
+  cursor.value = draftTarget(e);
+  if (!drag) return;
+  if (drag.kind === "pan") {
+    const p = screenPoint(e);
+    viewport.value = {
+      ...viewport.value,
+      offset: { x: drag.offset.x + p.x - drag.start.x, y: drag.offset.y + p.y - drag.start.y },
+    };
+    return;
+  }
+  const world = worldPoint(e);
+  const moved = {
+    x: drag.origin.x + world.x - drag.start.x,
+    y: drag.origin.y + world.y - drag.start.y,
+  };
+  const position = e.altKey ? moved : snapPoint(moved, FURNITURE_SNAP);
+  const id = drag.id;
+  dragging.value = id;
+  editor.preview({
+    ...plan.value,
+    furniture: plan.value.furniture.map((f) => (f.id === id ? { ...f, position } : f)),
+  });
+}
+
+function onPointerUp() {
+  if (drag?.kind === "furniture") editor.commitFrom(drag.before);
+  drag = undefined;
+  dragging.value = undefined;
+}
+
+// --- room drawing --------------------------------------------------------------------
+function addDraftPoint(e: PointerEvent) {
+  const p = draftTarget(e);
+  const first = draft.value[0];
+  if (first && draft.value.length >= 3) {
+    const a = screen(first);
+    const b = screen(p);
+    if (Math.hypot(a.x - b.x, a.y - b.y) <= CLOSE_DISTANCE_PX) return finishRoom();
+  }
+  const last = draft.value.at(-1);
+  if (last && last.x === p.x && last.y === p.y) return;
+  draft.value = [...draft.value, { x: Math.round(p.x), y: Math.round(p.y) }];
+}
+
+function finishRoom() {
+  if (draft.value.length >= 3 && area(draft.value) > 0) editor.createRoom(draft.value);
+  draft.value = [];
+}
+
+watch(tool, (t) => t !== "room" && (draft.value = []));
+
+// --- keyboard ------------------------------------------------------------------------
+function onKeyDown(e: KeyboardEvent) {
+  if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
+  const mod = e.metaKey || e.ctrlKey;
+  const key = e.key.toLowerCase();
+  if (mod && key === "z") {
+    e.preventDefault();
+    return e.shiftKey ? editor.redo() : editor.undo();
+  }
+  if (mod && key === "y") {
+    e.preventDefault();
+    return editor.redo();
+  }
+  if (tool.value === "room") {
+    if (e.key === "Enter") return finishRoom();
+    if (e.key === "Escape")
+      return draft.value.length ? (draft.value = []) : (tool.value = "select");
+    if (e.key === "Backspace") return (draft.value = draft.value.slice(0, -1));
+    return;
+  }
+  if (e.key === "Escape") return (selection.value = undefined);
+  if (e.key === "Delete" || e.key === "Backspace") return editor.deleteSelected();
+  if (key === "r" && !mod) return editor.rotateSelected(e.shiftKey ? -90 : 90);
+  if (key === "d" && !mod) return (tool.value = "room");
+  if (key === "m" && !mod) {
+    // Keep the letter out of the name field the tool focuses.
+    e.preventDefault();
+    return (tool.value = "furniture");
+  }
+
+  const item = editor.selectedFurniture.value;
+  const arrows: Record<string, Point> = {
+    ArrowUp: { x: 0, y: -1 },
+    ArrowDown: { x: 0, y: 1 },
+    ArrowLeft: { x: -1, y: 0 },
+    ArrowRight: { x: 1, y: 0 },
+  };
+  const dir = arrows[e.key];
+  if (item && dir) {
+    e.preventDefault();
+    const step = e.shiftKey ? 100 : 10;
+    editor.changeFurniture(item.id, {
+      position: { x: item.position.x + dir.x * step, y: item.position.y + dir.y * step },
+    });
+  }
+}
+onMounted(() => window.addEventListener("keydown", onKeyDown));
+onBeforeUnmount(() => window.removeEventListener("keydown", onKeyDown));
+
+// --- labels (screen space, so text keeps its size when zooming) -----------------------
+/** Approximate label box in screen pixels: two lines, name in 17 px semibold. */
+const labelBox = (name: string) => ({ w: Math.max(name.length * 9.5, 64) + 12, h: 46 });
+
+/** Screen box of every piece including its extrusion, for keeping labels off furniture. */
+const pieceBoxes = computed(() =>
+  plan.value.furniture.map((item) => {
+    const pts = footprint(item).map(screen);
+    const o = item.dimensions.height * EXTRUSION * viewport.value.scale;
+    return {
+      id: item.id,
+      minX: Math.min(...pts.map((p) => p.x)),
+      maxX: Math.max(...pts.map((p) => p.x)) + o,
+      minY: Math.min(...pts.map((p) => p.y)) - o,
+      maxY: Math.max(...pts.map((p) => p.y)),
+    };
+  }),
+);
+/** True when the screen box centred on (cx, cy) touches no piece (other than `except`). */
+const free = (cx: number, cy: number, box: { w: number; h: number }, except?: string) =>
+  pieceBoxes.value.every(
+    (p) =>
+      p.id === except ||
+      cx + box.w / 2 < p.minX ||
+      cx - box.w / 2 > p.maxX ||
+      cy + box.h / 2 < p.minY ||
+      cy - box.h / 2 > p.maxY,
+  );
+const insideRoom = (outline: Point[], p: Point) =>
+  containsPoint(outline, toWorld(viewport.value, p));
+
+/** Wall lengths of the selected room, set just inside each wall in the plane's own ink. */
+const edgeLabels = computed(() => {
+  const room = editor.selectedRoom.value;
+  if (!room) return [];
+  const ink = roomPlane(plan.value.rooms.indexOf(room)).ink;
+  return room.outline.map((a, i) => {
+    const b = room.outline[(i + 1) % room.outline.length]!;
+    const sa = screen(a);
+    const sb = screen(b);
+    const len = Math.hypot(sb.x - sa.x, sb.y - sa.y) || 1;
+    const n = { x: -(sb.y - sa.y) / len, y: (sb.x - sa.x) / len };
+    const mid = { x: (sa.x + sb.x) / 2, y: (sa.y + sb.y) / 2 };
+    const text = formatLength(Math.hypot(b.x - a.x, b.y - a.y));
+    const box = { w: text.length * 8 + 4, h: 16 };
+    // Clear the wall by half the label's extent across it, plus a gap.
+    const gap = Math.abs(n.x) * (box.w / 2 + 8) + Math.abs(n.y) * (box.h / 2 + 6);
+    const inward = { x: mid.x + n.x * gap, y: mid.y + n.y * gap };
+    const at = insideRoom(room.outline, inward)
+      ? inward
+      : { x: mid.x - n.x * gap, y: mid.y - n.y * gap };
+    return { at, box, text, ink };
+  });
+});
+
+const roomLabels = computed(() => {
+  const v = viewport.value;
+
+  return plan.value.rooms.flatMap((room, index) => {
+    const pts = room.outline.map(screen);
+    const minX = Math.min(...pts.map((p) => p.x));
+    const maxX = Math.max(...pts.map((p) => p.x));
+    const minY = Math.min(...pts.map((p) => p.y));
+    const maxY = Math.max(...pts.map((p) => p.y));
+    const box = labelBox(room.name);
+    const inset = { x: box.w / 2 + 10, y: box.h / 2 + 8 };
+    const candidates: Point[] = [
+      { x: (minX + maxX) / 2, y: (minY + maxY) / 2 },
+      { x: (minX + maxX) / 2, y: maxY - inset.y },
+      { x: (minX + maxX) / 2, y: minY + inset.y },
+      { x: minX + inset.x, y: maxY - inset.y },
+      { x: maxX - inset.x, y: maxY - inset.y },
+      { x: minX + inset.x, y: minY + inset.y },
+      { x: maxX - inset.x, y: minY + inset.y },
+    ];
+    const inside = (p: Point) => containsPoint(room.outline, toWorld(v, p));
+    // No free spot (small room at this zoom): leave the label out rather than cover furniture;
+    // the room is still named in the room list and the room switcher.
+    const clearOfWalls = (c: Point) =>
+      edgeLabels.value.every(
+        (e) =>
+          Math.abs(c.x - e.at.x) > (box.w + e.box.w) / 2 ||
+          Math.abs(c.y - e.at.y) > (box.h + e.box.h) / 2,
+      );
+    const at = candidates.find((c) => inside(c) && free(c.x, c.y, box) && clearOfWalls(c));
+    if (!at) return [];
+    return [
+      {
+        id: room.id,
+        name: room.name,
+        area: `${(area(room.outline) / 1e6).toFixed(1).replace(".", ",")} m²`,
+        at,
+        ink: roomPlane(index).ink,
+      },
+    ];
+  });
+});
+
+/**
+ * Width of the selected piece as a dimension line, below its footprint or above its block,
+ * whichever stays inside the piece's own room and clear of other furniture. None fits: no line.
+ */
+const widthLine = computed(() => {
+  const item = editor.selectedFurniture.value;
+  if (!item || item.rotation % 90 !== 0) return undefined;
+  const roomIndex = plan.value.rooms.findIndex((r) => containsPoint(r.outline, item.position));
+  const room = plan.value.rooms[roomIndex];
+  if (!room) return undefined;
+  const quarter = (item.rotation / 90) % 2 === 1;
+  const w = quarter ? item.dimensions.depth : item.dimensions.width;
+  const d = quarter ? item.dimensions.width : item.dimensions.depth;
+  const topLeft = screen({ x: item.position.x - w / 2, y: item.position.y - d / 2 });
+  const bottomRight = screen({ x: item.position.x + w / 2, y: item.position.y + d / 2 });
+  const o = item.dimensions.height * EXTRUSION * viewport.value.scale;
+  const text = `${mmToCm(item.dimensions.width)} cm`;
+  const x1 = topLeft.x;
+  const x2 = bottomRight.x;
+  const cx = (x1 + x2) / 2;
+  const label = { w: text.length * 8.5 + 8, h: 18 };
+  const candidates = [
+    { y: bottomRight.y + 14, textY: bottomRight.y + 30 },
+    { y: topLeft.y - o - 14, textY: topLeft.y - o - 30 },
+  ];
+  const fits = (c: { y: number; textY: number }) =>
+    [
+      { x: x1, y: c.y },
+      { x: x2, y: c.y },
+      { x: cx - label.w / 2, y: c.textY },
+      { x: cx + label.w / 2, y: c.textY },
+    ].every((p) => insideRoom(room.outline, p)) &&
+    free(cx, (c.y + c.textY) / 2, { w: Math.max(x2 - x1, label.w), h: 30 }, item.id);
+  const at = candidates.find(fits);
+  return at && { x1, x2, ...at, text, ink: roomPlane(roomIndex).ink };
+});
+
+const draftPreview = computed(() => {
+  const last = draft.value.at(-1);
+  const live = last && cursor.value && tool.value === "room" ? [last, cursor.value] : [];
+  const segment =
+    last && cursor.value
+      ? {
+          at: screen({ x: (last.x + cursor.value.x) / 2, y: (last.y + cursor.value.y) / 2 }),
+          text: formatLength(Math.hypot(cursor.value.x - last.x, cursor.value.y - last.y)),
+        }
+      : undefined;
+  return { placed: pointsAttr(draft.value), live: pointsAttr(live), segment };
+});
+
+const isSelectedRoom = (id: string) =>
+  selection.value?.kind === "room" && selection.value.id === id;
+</script>
+
+<template>
+  <svg
+    ref="svg"
+    class="canvas"
+    :class="`tool-${tool}`"
+    role="application"
+    aria-label="Grundriss"
+    @wheel="onWheel"
+    @pointerdown="onPointerDown"
+    @pointermove="onPointerMove"
+    @pointerup="onPointerUp"
+    @pointercancel="onPointerUp"
+    @pointerleave="cursor = undefined"
+    @dblclick="tool === 'room' && finishRoom()"
+  >
+    <defs>
+      <pattern
+        id="grid"
+        :width="grid.size"
+        :height="grid.size"
+        :x="grid.x"
+        :y="grid.y"
+        patternUnits="userSpaceOnUse"
+      >
+        <path :d="`M ${grid.size} 0 L 0 0 0 ${grid.size}`" class="grid-line" />
+      </pattern>
+      <pattern
+        id="collision-hatch"
+        :width="hatch"
+        :height="hatch"
+        patternUnits="userSpaceOnUse"
+        patternTransform="rotate(45)"
+      >
+        <line x1="0" y1="0" x2="0" :y2="hatch" class="hatch-line" />
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#grid)" />
+
+    <g :transform="worldTransform">
+      <polygon
+        v-for="(room, index) in plan.rooms"
+        :key="room.id"
+        :points="pointsAttr(room.outline)"
+        class="room"
+        :class="{ selected: isSelectedRoom(room.id) }"
+        :style="{ fill: roomPlane(index).fill }"
+        data-kind="room"
+        :data-id="room.id"
+      />
+
+      <g
+        v-for="b in blocks"
+        :key="b.item.id"
+        class="piece"
+        :class="{ invalid: b.invalid, selected: b.selected, moving: dragging === b.item.id }"
+        data-kind="furniture"
+        :data-id="b.item.id"
+      >
+        <polygon v-for="(face, i) in b.faces" :key="i" :points="face" class="side" />
+        <polygon :points="pointsAttr(b.top)" class="top" />
+        <polygon v-if="b.invalid" :points="pointsAttr(b.top)" class="top-hatch" />
+        <polygon v-if="b.invalid" :points="pointsAttr(b.top)" class="top-double" />
+        <polygon :points="b.base" class="base" />
+      </g>
+
+      <!-- Walls go over the furniture blocks: an extruded top may lean past a wall, but the wall
+           line stays unbroken, so the room outline always reads as the truth. -->
+      <polygon
+        v-for="room in plan.rooms"
+        :key="`wall-${room.id}`"
+        :points="pointsAttr(room.outline)"
+        class="walls"
+        :class="{ selected: isSelectedRoom(room.id) }"
+      />
+
+      <polyline v-if="draft.length > 1" :points="draftPreview.placed" class="draft" />
+      <polyline v-if="draftPreview.live" :points="draftPreview.live" class="draft live" />
+      <circle
+        v-for="(p, i) in draft"
+        :key="i"
+        :cx="p.x"
+        :cy="p.y"
+        :r="(i === 0 ? 7 : 4) / viewport.scale"
+        class="draft-point"
+        :class="{ first: i === 0 }"
+      />
+    </g>
+
+    <g class="labels">
+      <g v-for="label in roomLabels" :key="label.id" :style="{ fill: label.ink }">
+        <text :x="label.at.x" :y="label.at.y - 10" class="room-name">{{ label.name }}</text>
+        <text :x="label.at.x" :y="label.at.y + 12" class="room-area">{{ label.area }}</text>
+      </g>
+      <text
+        v-for="(edge, i) in edgeLabels"
+        :key="i"
+        :x="edge.at.x"
+        :y="edge.at.y"
+        class="dimension"
+        :style="{ fill: edge.ink }"
+      >
+        {{ edge.text }}
+      </text>
+      <g
+        v-if="widthLine"
+        class="width-line"
+        :style="{ stroke: widthLine.ink, fill: widthLine.ink }"
+      >
+        <path
+          :d="`M${widthLine.x1} ${widthLine.y - 6}v12M${widthLine.x2} ${widthLine.y - 6}v12M${widthLine.x1} ${widthLine.y}H${widthLine.x2}`"
+        />
+        <text
+          :x="(widthLine.x1 + widthLine.x2) / 2"
+          :y="widthLine.textY"
+          class="dimension"
+          :style="{ fill: widthLine.ink }"
+        >
+          {{ widthLine.text }}
+        </text>
+      </g>
+      <text
+        v-if="draftPreview.segment"
+        :x="draftPreview.segment.at.x"
+        :y="draftPreview.segment.at.y - 12"
+        class="dimension live"
+      >
+        {{ draftPreview.segment.text }}
+      </text>
+    </g>
+  </svg>
+  <p v-if="tool === 'room'" class="hint" role="status">
+    {{
+      draft.length === 0
+        ? "Klick die erste Ecke des Raums."
+        : draft.length < 3
+          ? "Klick die nächste Ecke."
+          : "Klick die erste Ecke oder drück Enter, um den Raum zu schließen."
+    }}
+    <span>Esc bricht ab · Alt ohne Raster</span>
+  </p>
+</template>
+
+<style scoped>
+.hint {
+  position: absolute;
+  top: 1rem;
+  left: 1.5rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--paper);
+  border: var(--rule-thin);
+  font-size: 0.9375rem;
+  pointer-events: none;
+}
+.hint span {
+  margin-left: 0.75rem;
+  color: var(--ink-soft);
+}
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.canvas.tool-room {
+  cursor: crosshair;
+}
+.grid-line {
+  fill: none;
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+.room {
+  stroke: none;
+}
+.walls {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.walls.selected {
+  stroke-width: 4;
+}
+.piece {
+  cursor: move;
+}
+.piece .side {
+  fill: var(--side);
+  stroke: var(--ink);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.piece .top {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+.piece.selected .top {
+  stroke-width: 3;
+}
+.piece.moving .top {
+  stroke-dasharray: 6 4;
+}
+.piece.invalid .side {
+  fill: var(--ink);
+}
+.top-hatch {
+  fill: url(#collision-hatch);
+  pointer-events: none;
+}
+.hatch-line {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+/* Doubled outline: a heavy ink stroke with a thin paper line inside it. */
+.top-double {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.piece.invalid .top {
+  stroke: var(--paper);
+  stroke-width: 1.5;
+}
+/* State by line form: placed walls are solid, the wall still following the pointer is dashed. */
+.draft {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.draft.live {
+  stroke-dasharray: 8 5;
+}
+/* The real footprint, drawn over the block so the measured outline is what reads. */
+.base {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.draft-point {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.draft-point.first {
+  fill: var(--yellow);
+}
+.labels {
+  pointer-events: none;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+.room-name {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.room-area {
+  font-size: 0.875rem;
+}
+.dimension {
+  font-size: 0.875rem;
+  font-weight: 500;
+  fill: var(--ink);
+}
+/* The live wall length floats over anything while drawing, so it alone keeps a paper halo. */
+.dimension.live {
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.width-line path {
+  fill: none;
+  stroke-width: 1.25;
+}
+</style>

@@ -29,3 +29,11 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# impeccable working files (captures, decision-server logs, hook cache)
+.impeccable/review/
+.impeccable/questions/
+.impeccable/hook.cache.json
+**/.impeccable/review/
+**/.impeccable/questions/
+**/.impeccable/hook.cache.json

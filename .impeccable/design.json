@@ -1,0 +1,398 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T11:13:54+00:00",
+  "title": "Design System: zuhause",
+  "extensions": {
+    "colorMeta": {
+      "dessau-yellow": {
+        "role": "primary",
+        "displayName": "Dessau Yellow",
+        "canonical": "#f2c230",
+        "tonalRamp": [
+          "#130900",
+          "#322200",
+          "#543f00",
+          "#795d00",
+          "#a07d0a",
+          "#c89f1e",
+          "#f3c332",
+          "#ffea78"
+        ]
+      },
+      "dessau-yellow-pressed": {
+        "role": "primary",
+        "displayName": "Dessau Yellow, pressed",
+        "canonical": "#e5b421",
+        "tonalRamp": [
+          "#130900",
+          "#322200",
+          "#553e00",
+          "#7a5d00",
+          "#a17d01",
+          "#cb9e16",
+          "#f1c344",
+          "#ffea84"
+        ]
+      },
+      "bauhaus-blue": {
+        "role": "secondary",
+        "displayName": "Bauhaus Blue",
+        "canonical": "#2c5aa0",
+        "tonalRamp": [
+          "#000826",
+          "#06234e",
+          "#1a407a",
+          "#3360a4",
+          "#5d83be",
+          "#87a7d7",
+          "#b3cbf0",
+          "#e0f0ff"
+        ]
+      },
+      "plan-red": {
+        "role": "secondary",
+        "displayName": "Plan Red",
+        "canonical": "#d8342a",
+        "tonalRamp": [
+          "#1f0000",
+          "#4a0705",
+          "#7a1611",
+          "#ae271f",
+          "#de4438",
+          "#f77a6b",
+          "#ffab9d",
+          "#ffdbd0"
+        ]
+      },
+      "concrete-grey": {
+        "role": "neutral",
+        "displayName": "Concrete Grey",
+        "canonical": "#b9b9b4",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252523",
+          "#424240",
+          "#61615e",
+          "#83837f",
+          "#a5a5a1",
+          "#c9c9c5",
+          "#efefea"
+        ]
+      },
+      "drawing-ink": {
+        "role": "neutral",
+        "displayName": "Drawing Ink",
+        "canonical": "#111111",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#4a4a47",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252523",
+          "#42423f",
+          "#61615f",
+          "#828280",
+          "#a5a5a3",
+          "#c9c9c7",
+          "#eeeeed"
+        ]
+      },
+      "render-white": {
+        "role": "neutral",
+        "displayName": "Render White",
+        "canonical": "#f4f4f1",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252524",
+          "#424241",
+          "#616160",
+          "#828280",
+          "#a5a5a3",
+          "#c9c9c7",
+          "#efefec"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#d6d6d1",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252524",
+          "#424240",
+          "#61615f",
+          "#82827f",
+          "#a5a5a1",
+          "#c9c9c5",
+          "#efefea"
+        ]
+      },
+      "block-side": {
+        "role": "neutral",
+        "displayName": "Block Side",
+        "canonical": "#cfcfca",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252524",
+          "#424240",
+          "#61615f",
+          "#82827f",
+          "#a5a5a1",
+          "#c9c9c5",
+          "#efefea"
+        ]
+      },
+      "block-top": {
+        "role": "neutral",
+        "displayName": "Block Top",
+        "canonical": "#e6e6e1",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252524",
+          "#424240",
+          "#61615f",
+          "#82827f",
+          "#a5a5a1",
+          "#c9c9c5",
+          "#efefea"
+        ]
+      },
+      "disabled-ink": {
+        "role": "neutral",
+        "displayName": "Disabled Ink",
+        "canonical": "#8c8c88",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252524",
+          "#424240",
+          "#61615e",
+          "#83837f",
+          "#a5a5a2",
+          "#c9c9c6",
+          "#efefec"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles such as „Deine Wohnungen“."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Selected piece or room in the inspector; the empty-plan start card."
+      },
+      "verdict": {
+        "displayName": "Verdict",
+        "purpose": "„Passt“ / „Passt so nicht“ headline of the verdict block."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Inputs and paragraphs."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Controls, lists, table rows, verdict findings."
+      },
+      "section-label": {
+        "displayName": "Section label",
+        "purpose": "Uppercase sidebar section titles; never above another heading."
+      },
+      "field-label": {
+        "displayName": "Field label",
+        "purpose": "Labels above inputs."
+      }
+    },
+    "shadows": [
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 3px #f2c230, 0 0 0 4px #111111",
+        "purpose": "Keyboard focus on every control; the only box-shadow in the system."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-fill",
+        "value": "background-color 150ms ease-out",
+        "purpose": "Hover and press fills on buttons; the only transition."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "760px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default ruled paper cell for secondary actions.",
+      "html": "<button class=\"ds-btn\">Raum einpassen</button>",
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-btn{font:inherit;font-size:.9375rem;font-weight:500;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:0;padding:.5rem .9rem;min-height:2.5rem;cursor:pointer;transition:background-color 150ms ease-out}.ds-btn:hover{background:var(--ground)}.ds-btn:active{background:var(--top-face)}.ds-btn:focus-visible{outline:none;box-shadow:var(--focus)}.ds-btn:disabled{color:#8c8c88;border-color:#a8a8a3;cursor:default}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Dessau Yellow; one per panel (Drehen 90°, Raum zeichnen).",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Drehen 90°</button>",
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-btn{font:inherit;font-size:.9375rem;font-weight:500;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:0;padding:.5rem .9rem;min-height:2.5rem;cursor:pointer;transition:background-color 150ms ease-out}.ds-btn:hover{background:var(--ground)}.ds-btn:active{background:var(--top-face)}.ds-btn:focus-visible{outline:none;box-shadow:var(--focus)}.ds-btn:disabled{color:#8c8c88;border-color:#a8a8a3;cursor:default}.ds-btn-primary{background:var(--yellow)}.ds-btn-primary:hover{background:#e5b421}.ds-btn-primary:active{background:#d9a917}"
+    },
+    {
+      "name": "Ink Button",
+      "kind": "button",
+      "refersTo": "button-ink",
+      "description": "Ink-filled submit of the add-furniture form.",
+      "html": "<button class=\"ds-btn ds-btn-ink\">Ins Zimmer stellen</button>",
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-btn{font:inherit;font-size:.9375rem;font-weight:500;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:0;padding:.5rem .9rem;min-height:2.5rem;cursor:pointer;transition:background-color 150ms ease-out}.ds-btn:hover{background:var(--ground)}.ds-btn:active{background:var(--top-face)}.ds-btn:focus-visible{outline:none;box-shadow:var(--focus)}.ds-btn:disabled{color:#8c8c88;border-color:#a8a8a3;cursor:default}.ds-btn-ink{background:var(--ink);color:var(--paper)}.ds-btn-ink:hover{background:#2a2a2a}.ds-btn-ink:active{background:#000}"
+    },
+    {
+      "name": "Tool Segments",
+      "kind": "nav",
+      "refersTo": "tool-segment",
+      "description": "Toolbar tools; the pressed tool fills yellow.",
+      "html": "<div class=\"ds-tools\" role=\"group\" aria-label=\"Werkzeug\"><button class=\"ds-seg\" aria-pressed=\"true\">Auswählen</button><button class=\"ds-seg\" aria-pressed=\"false\">Raum zeichnen</button><button class=\"ds-seg\" aria-pressed=\"false\">Möbel</button></div>",
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-tools{display:inline-flex;border:1px solid var(--ink)}.ds-seg{font:inherit;font-size:.9375rem;font-weight:500;color:var(--ink);background:var(--paper);border:0;border-left:1px solid var(--ink);padding:0 1.1rem;min-height:2.5rem;cursor:pointer}.ds-seg:first-child{border-left:0}.ds-seg:hover:not([aria-pressed=true]){background:var(--ground)}.ds-seg:active{background:var(--top-face)}.ds-seg:focus-visible{outline:none;box-shadow:var(--focus)}.ds-seg[aria-pressed=true]{background:var(--yellow)}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Square paper field with a field label above.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-label\">Name</span><input class=\"ds-input\" placeholder=\"z. B. Sofa\"></label>",
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-field{display:flex;flex-direction:column;gap:.25rem}.ds-label{font-size:.8125rem;font-weight:500}.ds-input{font:inherit;font-size:1rem;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:0;padding:.45rem .6rem;min-height:2.5rem}.ds-input::placeholder{color:#77776f}.ds-input:hover{border-width:1px}.ds-input:active{background:var(--paper)}.ds-input:focus-visible{outline:none;box-shadow:var(--focus)}"
+    },
+    {
+      "name": "Number Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Three ruled cells: − value +, for centimetre dimensions.",
+      "html": "<div class=\"ds-num\"><button class=\"ds-step\" aria-label=\"Weniger\">−</button><input class=\"ds-val\" value=\"228\" aria-label=\"Breite in Zentimetern\"><button class=\"ds-step\" aria-label=\"Mehr\">+</button></div>",
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-num{display:inline-flex;width:7rem}.ds-step{flex:0 0 1.75rem;min-height:2.5rem;font:inherit;font-size:1.125rem;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:0;padding:0;cursor:pointer}.ds-step:hover{background:var(--ground)}.ds-step:active{background:var(--top-face)}.ds-step:focus-visible{outline:none;box-shadow:var(--focus)}.ds-val:focus-visible{outline:none;box-shadow:var(--focus)}.ds-val{font:inherit;font-size:1rem;width:100%;min-width:0;text-align:center;border:1px solid var(--ink);border-left:0;border-right:0;border-radius:0;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Verdict Block, misfit",
+      "kind": "custom",
+      "refersTo": "verdict-misfit",
+      "description": "Signature: the fit answer with its measurement and one fix.",
+      "html": "<div class=\"ds-verdict\" role=\"status\"><strong>Passt so nicht</strong><span>Überlappt 18 cm mit „Sessel“.</span><span>Rück „Sofa“ 18 cm nach links.</span></div>",
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-verdict{display:flex;flex-direction:column;gap:.2rem;padding:.9rem 1rem;background:var(--ink);color:var(--paper);font-size:.9375rem;line-height:1.4}.ds-verdict strong{font-family:Baumans,Comfortaa,sans-serif;font-weight:400;font-size:1.5rem;letter-spacing:.01em;color:var(--yellow)}"
+    },
+    {
+      "name": "Verdict Block, fit",
+      "kind": "custom",
+      "refersTo": "verdict-fit",
+      "description": "The quiet answer: paper with a 3px ink rule.",
+      "html": "<div class=\"ds-verdict-ok\" role=\"status\"><strong>Passt</strong></div>",
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-verdict-ok{display:flex;flex-direction:column;gap:.2rem;padding:.9rem 1rem;background:var(--paper);border:3px solid var(--ink);font-size:.9375rem}.ds-verdict-ok strong{font-family:Baumans,Comfortaa,sans-serif;font-weight:400;font-size:1.5rem}"
+    },
+    {
+      "name": "Furniture Block on a Room Plane",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Signature: a white block extruded up-right by height on a flat yellow plane, footprint outlined in ink, wall drawn above.",
+      "html": "<svg class=\"ds-plan\" viewBox=\"0 0 240 150\" role=\"img\" aria-label=\"Sofa im Wohnzimmer\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"150\" class=\"ds-room\"/><polygon points=\"40,110 40,70 52,58 52,98\" class=\"ds-side\"/><polygon points=\"40,110 160,110 172,98 52,98\" class=\"ds-side\"/><polygon points=\"52,58 172,58 172,98 52,98\" class=\"ds-top\"/><rect x=\"40\" y=\"70\" width=\"120\" height=\"40\" class=\"ds-base\"/><rect x=\"0\" y=\"0\" width=\"240\" height=\"150\" class=\"ds-wall\"/></svg>",
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-plan{width:240px;height:150px;display:block}.ds-room{fill:var(--yellow)}.ds-side{fill:var(--side);stroke:var(--ink);stroke-width:1}.ds-top{fill:var(--paper);stroke:var(--ink);stroke-width:1.25}.ds-base{fill:none;stroke:var(--ink);stroke-width:1.25}.ds-wall{fill:none;stroke:var(--ink);stroke-width:3}"
+    },
+    {
+      "name": "Toolbar Brand Block",
+      "kind": "nav",
+      "refersTo": "brand-block",
+      "description": "The black brand block that opens the 64px toolbar.",
+      "html": "<a class=\"ds-brand\" href=\"#\">zuhause</a>",
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-brand{display:inline-flex;align-items:center;height:64px;padding:0 1.5rem;background:var(--ink);color:var(--paper);font-family:Baumans,Comfortaa,sans-serif;font-size:1.625rem;text-decoration:none;letter-spacing:-.01em}.ds-brand:hover{background:#2a2a2a}.ds-brand:active{background:#000}.ds-brand:focus-visible{outline:none;box-shadow:var(--focus)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Architect's Working Drawing",
+    "overview": "zuhause draws your own apartment the way a Bauhaus architect of the Dessau years would: on a white render ground with a hairline grid, rooms laid down as flat planes of primary colour, furniture standing in them as white blocks that carry their real height. Every line is ink. Every figure is a measurement you can trust. The drawing is the product; the interface around it is the drafting table's edge, ruled off in black.\n\nThe world answers one question at a time, in black and white: does this piece fit? When it does not, the answer is a black block with a yellow headline and the exact centimetres, never a red alarm, because red is a room. Colour describes space; ink describes state.\n\nIt rejects the category defaults of floor-plan tools: grey rooms with a blue selection halo, a property sheet of form fields, CAD's density of layers and line types, the soft rounded cards of a SaaS dashboard, a shop's product imagery, and anything toy-like or game-like.",
+    "keyCharacteristics": [
+      "Flat primary-colour room planes on a white render ground with a 10 cm hairline grid.",
+      "Furniture as white blocks with grey side faces, extruded up and to the right by their height.",
+      "Ink lines in two weights only (1px and 3px), square corners everywhere.",
+      "Dessau Yellow marks exactly two things: the active tool and the primary action.",
+      "State is shown by line form (solid, dashed, doubled, hatched), never by a warning colour.",
+      "Every verdict carries its measurement."
+    ],
+    "rules": [
+      {
+        "name": "The Red Is a Room Rule",
+        "body": "Plan Red belongs to room planes only. Collisions, errors and invalid input are shown in ink: a doubled outline, 45° hatching, a heavier border. If a screen uses red to say \"wrong\", it is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Yellows Rule",
+        "body": "Yellow fills at most the active tool and one primary action per panel. A third yellow fill in the chrome dilutes the signal.",
+        "section": "colors"
+      },
+      {
+        "name": "The Plane Ink Rule",
+        "body": "Text and dimension lines drawn on a room take that plane's ink: drawing ink on yellow, grey and white; paper on blue and red.",
+        "section": "colors"
+      },
+      {
+        "name": "The Measured Figure Rule",
+        "body": "Lengths are shown in the unit people measure in: furniture in cm, walls in m with two decimals, rooms in m² with one, always with a German decimal comma and tabular numerals.",
+        "section": "typography"
+      },
+      {
+        "name": "The Drawn Depth Rule",
+        "body": "Height is drawn, never shaded. Depth comes from extrusion geometry on the plan, not from shadows, blur or gradients on the chrome.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Walls Over Blocks Rule",
+        "body": "Walls are painted above furniture, and each block's real footprint is outlined in ink above its extrusion, so the measured outline always reads.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** fill rooms with the plane sequence (#f2c230, #2c5aa0, #d8342a, #b9b9b4, #ffffff) and set text on them in that plane's ink.",
+      "**Do** keep every corner square (0px) and every line ink, at 1px or 3px.",
+      "**Do** state a misfit as an ink block with a Dessau Yellow Baumans headline, an exact measurement, and one suggested fix.",
+      "**Do** show state through line form: solid when settled, dashed while live, doubled and hatched when in conflict.",
+      "**Do** keep German copy, metric units, a decimal comma and tabular numerals.",
+      "**Do** use Baumans only for naming (brand, titles, selected item, verdict) and Comfortaa for everything else.",
+      "**Do** style akaza-ui components in `apps/web/app/assets/css/main.css` through the tokens, never with inline colours."
+    ],
+    "donts": [
+      "**Don't** use red, or any warning colour, for errors, collisions or invalid input; red is a room.",
+      "**Don't** add shadows, gradients, blur or rounded corners to the chrome; the focus ring is the only box-shadow.",
+      "**Don't** put an eyebrow or kicker label above a heading.",
+      "**Don't** use a blue selection halo, grey room fills or a property-sheet layout. Those are the category defaults this world rejects.",
+      "**Don't** use Unicode glyphs or emoji as icons; name the action in words.",
+      "**Don't** let labels, dimension lines or controls cross the walls they measure, or sit on furniture; leave a label out rather than collide.",
+      "**Don't** fill more than the active tool and one primary action with yellow in a view."
+    ]
+  }
+}
