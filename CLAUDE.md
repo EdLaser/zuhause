@@ -19,6 +19,10 @@ and geometry). See `docs/architecture.md`.
 - Commits and PR titles follow Conventional Commits (enforced by hook and CI);
   PRs are squash-merged and release-please builds versions from them.
 - Lengths are integer millimetres, angles degrees.
+- UI copy is German. UI components come from akaza-ui (headless, pinned alpha);
+  style them in `apps/web/app/assets/css/main.css`, never with inline colours.
+- Design work goes through the impeccable skill: product context in
+  `PRODUCT.md`, visual system in `DESIGN.md`.
 - Validate all API input with the zod schemas from `@zuhause/core`.
 - After changing `services/api/src/db/schema.ts`, run `bun run db:generate` and
   commit the migration.
