@@ -5,7 +5,12 @@ import type { ProjectRepository } from "./repository.ts";
 
 const ProjectId = z.uuid();
 
-export function projectRoutes(repo: ProjectRepository) {
+export interface ProjectHooks {
+  /** Runs before a project is deleted, e.g. to delete its images from object storage. */
+  beforeRemove?: (id: string) => Promise<void>;
+}
+
+export function projectRoutes(repo: ProjectRepository, hooks: ProjectHooks = {}) {
   return new Hono()
     .get("/", async (c) => c.json(await repo.list()))
     .post("/", async (c) => {
@@ -28,6 +33,7 @@ export function projectRoutes(repo: ProjectRepository) {
     })
     .delete("/:id", async (c) => {
       const id = ProjectId.safeParse(c.req.param("id"));
+      if (id.success && (await repo.get(id.data))) await hooks.beforeRemove?.(id.data);
       const removed = id.success && (await repo.remove(id.data));
       return removed ? c.body(null, 204) : c.json({ error: "Project not found" }, 404);
     });

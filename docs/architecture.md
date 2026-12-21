@@ -44,6 +44,20 @@ The API depends on a `ProjectRepository` interface. The Drizzle implementation
 is used in production. The in-memory one is used in tests, so they run without a
 database.
 
+Images (floor plan scans) are not stored in Postgres. The table `plan_images`
+keeps a record per image (project, type, size); the bytes go to object storage
+under `projects/<project>/images/<image>`, behind the `BlobStore` interface in
+`services/api/src/images/store.ts`:
+
+- **S3-compatible bucket** (AWS S3, Cloudflare R2, MinIO, …) when `S3_BUCKET`
+  is set, via Bun's built-in S3 client. Credentials and endpoint come from
+  `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT` and `S3_REGION`.
+- **A folder on disk** (`IMAGE_DIR`, default `services/api/.data/images`)
+  otherwise, for local development without another service.
+
+The API serves images itself (`GET /api/projects/<id>/images/<image>`), so the
+bucket stays private. Deleting a project deletes its images from the store.
+
 ## Shop import and catalog
 
 `POST /api/imports` takes a product page URL. The API fetches the page and reads
@@ -77,6 +91,42 @@ catalog is shared by everyone using the instance. The web app manages it on
 `/catalog`: import by link, add own measurements, edit, remove, search, and
 group by shop or by category. The editor's Möbel tool shows the same catalog
 for placing pieces.
+
+## Floor plan scan
+
+A photo, scan or PDF of a floor plan can be laid under the plan as a template
+(`Plan.underlay`) to trace or recognise rooms from.
+
+- **Preparing:** the browser turns the file into one upright image before
+  upload. PDFs are rendered with pdf.js (loaded only when a PDF is picked), one
+  chosen page; images can be turned in 90° steps. The long side is capped at
+  3000 px. PDFs are stored as PNG, photos as WebP or JPEG.
+- **Upload:** `POST /api/projects/<id>/images` takes the raw bytes, up to 12 MB.
+  The type is read from the file's own first bytes, and only PNG, JPEG and WebP
+  are accepted (no SVG, which could carry script).
+- **Scale:** until measured, the image spans 12 m (or the rooms already drawn).
+  The person clicks the two ends of a known length and enters it;
+  `calibrateUnderlay` sets millimetres per pixel and keeps the first point in
+  place.
+- **Recognition** (`packages/core/src/scan.ts`, pure functions on binary
+  rasters, run in the browser):
+  1. Ink is separated from paper against the local mean brightness, so uneven
+     lighting in photos does not matter.
+  2. An opening keeps strokes at least 6 cm thick: the walls. Text, dimension
+     lines, door arcs and furniture symbols drop out.
+  3. Door openings up to 1.15 m inside straight walls are bridged. Across a
+     hallway the side walls are too short to count, so hallways stay open.
+  4. A flood fill from the clicked point finds the floor. Its outer boundary is
+     traced along pixel edges, simplified, and edges within 3° of horizontal or
+     vertical are squared.
+
+  If the fill escapes to the image border (walls drawn as thin outlines, or a
+  gap wider than a door), it is retried on all drawn lines. Results under
+  1 m² are refused as symbols or labels. Rooms follow the walls' inner faces,
+  so the walls' thickness stays between rooms.
+
+The image's display (shown or hidden, opacity) is a view setting kept per
+project in the browser, not part of the plan.
 
 ## Rendering
 

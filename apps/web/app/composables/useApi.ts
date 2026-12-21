@@ -28,5 +28,14 @@ export function useApi() {
     updateCatalogItem: (id: string, body: UpdateCatalogItem) =>
       api<CatalogItem>(`/catalog/${id}`, { method: "PATCH", body }),
     removeFromCatalog: (id: string) => api(`/catalog/${id}`, { method: "DELETE" }),
+    /** Uploads a prepared floor plan image (PNG, JPEG or WebP) as the raw request body. */
+    uploadPlanImage: (projectId: string, image: Blob) =>
+      api<{ id: string }>(`/projects/${projectId}/images`, {
+        method: "POST",
+        body: image,
+        headers: { "content-type": image.type },
+      }),
+    getPlanImage: (projectId: string, imageId: string) =>
+      api<Blob>(`/projects/${projectId}/images/${imageId}`, { responseType: "blob" }),
   };
 }

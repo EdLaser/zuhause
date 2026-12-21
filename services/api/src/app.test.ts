@@ -2,20 +2,29 @@ import { describe, expect, test } from "bun:test";
 import type { CatalogItem, ImportedProduct, Project } from "@zuhause/core";
 import { createApp } from "./app.ts";
 import { memoryCatalogRepository } from "./catalog/repository.ts";
+import { memoryImageRepository } from "./images/repository.ts";
+import { memoryBlobStore } from "./images/store.ts";
 import { PageFetchError } from "./imports/fetch-page.ts";
 import { memoryProjectRepository } from "./projects/repository.ts";
 
 const SHOP_PAGE = `<html><head><title>Sofa Lund</title></head><body><p>Maße (B x T x H): 228 x 95 x 84 cm</p></body></html>`;
 
-const setup = () =>
-  createApp({
-    projects: memoryProjectRepository(),
+/** The app over in-memory storage; `blobs` is the object store, to check what is kept. */
+const setupWithStore = () => {
+  const projects = memoryProjectRepository();
+  const blobs = memoryBlobStore();
+  const app = createApp({
+    projects,
     catalog: memoryCatalogRepository(),
+    images: memoryImageRepository(projects, blobs),
     fetchPage: async (url) => {
       if (url.includes("intranet")) throw new PageFetchError("blocked");
       return SHOP_PAGE;
     },
   });
+  return { app, blobs };
+};
+const setup = () => setupWithStore().app;
 const json = (body: unknown) => ({
   headers: { "content-type": "application/json" },
   body: JSON.stringify(body),
@@ -129,5 +138,39 @@ describe("API", () => {
       (await app.request("/api/catalog", { method: "POST", ...json({ name: "Ohne Maße" }) }))
         .status,
     ).toBe(400);
+  });
+
+  test("floor plan images: upload, read back, reject other files", async () => {
+    const { app, blobs } = setupWithStore();
+    const project = (await (
+      await app.request("/api/projects", { method: "POST", ...json({ name: "Scan" }) })
+    ).json()) as Project;
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const upload = (body: string | Uint8Array<ArrayBuffer>, id = project.id) =>
+      app.request(`/api/projects/${id}/images`, { method: "POST", body });
+
+    const created = await upload(png);
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+
+    const read = await app.request(`/api/projects/${project.id}/images/${id}`);
+    expect(read.headers.get("content-type")).toBe("image/png");
+    expect(read.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(new Uint8Array(await read.arrayBuffer())).toEqual(png);
+
+    // The type comes from the bytes: an SVG or HTML page is refused whatever it claims to be.
+    expect((await upload("<svg onload=alert(1)>")).status).toBe(415);
+    expect((await upload(png, crypto.randomUUID())).status).toBe(404);
+    expect((await upload(new Uint8Array(13 * 1024 * 1024))).status).toBe(413);
+    // Images are only found under their own project.
+    const other = (await (
+      await app.request("/api/projects", { method: "POST", ...json({ name: "Other" }) })
+    ).json()) as Project;
+    expect((await app.request(`/api/projects/${other.id}/images/${id}`)).status).toBe(404);
+
+    // The bytes sit in object storage under the project, and go when the project is deleted.
+    expect(blobs.keys()).toEqual([`projects/${project.id}/images/${id}`]);
+    await app.request(`/api/projects/${project.id}`, { method: "DELETE" });
+    expect(blobs.keys()).toEqual([]);
   });
 });

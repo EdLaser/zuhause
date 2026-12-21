@@ -47,12 +47,21 @@ const scaleBar = computed(() => {
     </nav>
     <main class="stage">
       <EditorPlanCanvas />
-      <div v-if="!plan.rooms.length && tool !== 'room'" class="start">
+      <div
+        v-if="
+          !plan.rooms.length && !plan.underlay && tool === 'select' && !editor.scan.pending.value
+        "
+        class="start"
+      >
         <h2 class="display">Zeichne deinen ersten Raum.</h2>
         <p>
           Klick die Ecken nacheinander ab. Wände rasten im 10-cm-Raster und in 45°-Schritten ein.
+          Hast du einen Grundriss als Foto, Scan oder PDF, lade ihn als Vorlage hoch.
         </p>
-        <Button class="primary" @click="tool = 'room'">Raum zeichnen</Button>
+        <div class="start-actions">
+          <Button class="primary" @click="tool = 'room'">Raum zeichnen</Button>
+          <Button @click="editor.scan.uploadRequests.value++">Grundriss hochladen</Button>
+        </div>
       </div>
       <div class="scale" aria-hidden="true" :style="{ '--scale-px': scaleBar.px }">
         <i />{{ scaleBar.label }}
@@ -110,6 +119,13 @@ const scaleBar = computed(() => {
   margin: 0;
   font-size: 1.875rem;
   line-height: 1.15;
+}
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+.start-actions :deep(.akaza-button) {
+  margin: 0 -1px -1px 0;
 }
 .start p {
   margin: 0;

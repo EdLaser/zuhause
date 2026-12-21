@@ -137,7 +137,22 @@ const listed = computed(() => {
 
 // --- the Möbel tool brings the add form up and focuses it --------------------------------
 const addSection = ref<HTMLElement>();
-watch(tool, async (t) => {
+const scanSection = ref<HTMLElement>();
+const { scan } = editor;
+watch(
+  () => scan.pending.value,
+  async (pending) => {
+    if (!pending) return;
+    await nextTick();
+    scanSection.value?.scrollIntoView({ block: "start" });
+  },
+);
+watch(tool, async (t, before) => {
+  // A scan tool raises the Vorlage section; show it from its top.
+  if (SCAN_TOOLS.includes(t) && !SCAN_TOOLS.includes(before)) {
+    await nextTick();
+    scanSection.value?.scrollIntoView({ block: "start" });
+  }
   if (t !== "furniture") return;
   await nextTick();
   // The raised section opens the panel: show it from its top, library first.
@@ -310,6 +325,16 @@ watch(tool, async (t) => {
           </button>
         </li>
       </ul>
+    </section>
+
+    <section
+      ref="scanSection"
+      class="sec"
+      :class="{ raised: SCAN_TOOLS.includes(tool) || scan.pending.value }"
+      aria-labelledby="scan-title"
+    >
+      <h2 id="scan-title" class="sec-title">Grundriss-Vorlage</h2>
+      <EditorScanPanel />
     </section>
 
     <section
