@@ -25,6 +25,6 @@ export const LIBRARY: readonly LibraryPiece[] = [
   { name: "Waschmaschine", dimensions: { width: 600, depth: 600, height: 850 } },
 ];
 
-/** One scale for every library cell: the largest footprint side fills the cell. */
-export const LIBRARY_MM =
-  Math.max(...LIBRARY.flatMap((p) => [p.dimensions.width, p.dimensions.depth])) * 1.15;
+/** Cell size in millimetres that fits every given piece at one scale, with a margin. */
+export const libraryScale = (pieces: readonly LibraryPiece[]) =>
+  Math.max(...pieces.flatMap((p) => [p.dimensions.width, p.dimensions.depth])) * 1.15;
