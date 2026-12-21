@@ -9,6 +9,9 @@ and geometry). See `docs/architecture.md`.
 - `bun install` — install dependencies and enable git hooks
 - `bun run dev` — web on :3001 and API on :3000 (needs `bun run db:up` first)
 - `bun run check` — format check, lint, typecheck, tests
+- `bun run test:affected` — only the unit tests a change can affect (as CI on PRs)
+- `bun run test:e2e` — Playwright end-to-end tests in `apps/web/e2e` (needs the
+  database); specs list the code they cover in `scripts/affected-tests.ts`
 - `bun run fmt` / `bun run lint:fix` — oxfmt / oxlint
 - `bun run db:up` | `db:generate` | `db:migrate` | `db:studio` — database tasks.
   Always use these scripts, never call `drizzle-kit` or `docker compose` directly.

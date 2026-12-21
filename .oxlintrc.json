@@ -21,7 +21,17 @@
       }
     ]
   },
+  "overrides": [
+    {
+      "files": ["apps/web/e2e/**"],
+      "rules": {
+        "no-await-in-loop": "off"
+      }
+    }
+  ],
   "ignorePatterns": [
+    "**/test-results/**",
+    "**/playwright-report/**",
     "**/dist/**",
     "**/drizzle/**",
     "**/node_modules/**",

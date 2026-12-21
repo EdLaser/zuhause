@@ -9,6 +9,8 @@ build/
 .data/
 .turbo/
 coverage/
+test-results/
+playwright-report/
 
 # Environment
 .env
