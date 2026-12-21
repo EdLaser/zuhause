@@ -30,8 +30,8 @@ jobs:
     env:
       DATABASE_URL: postgres://zuhause:zuhause@localhost:5433/zuhause
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2.2.0
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
