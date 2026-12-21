@@ -348,7 +348,27 @@ Rooms and whole plans drawn at one fixed scale everywhere (1 px = 12 cm), so the
 
 ### Empty-Plan Start Card
 
-A paper card with a 3px ink border, centred on an empty canvas. It holds a Baumans headline ("Zeichne deinen ersten Raum."), the snapping rule in Soft Ink, and a primary "Raum zeichnen" button.
+A paper card with a 3px ink border, centred on an empty canvas. It holds a Baumans headline ("Zeichne deinen ersten Raum."), the snapping rule in Soft Ink, and a ruled pair: a primary "Raum zeichnen" and "Grundriss hochladen".
+
+### Floor Plan Template (on the plan)
+
+A scanned plan lies under the rooms in greyscale, multiplied into the render ground so the grid shows through, at 60% opacity by default. Rooms stay opaque on top of it, so what is already drawn reads as finished and what is left shows in grey. Its state is drawn in line form: a dashed ink frame while the scale is still a guess, a solid frame while it is being moved, no frame once measured. The measured length is a 3px ink line between two yellow points; the segment still following the pointer is dashed.
+
+### Template Panel
+
+The sidebar section "Grundriss-Vorlage", raised to the top while a file is being confirmed or a template tool is active. In order:
+
+- Upload: a preview in a ruled frame with the file name, "Ist das der richtige Grundriss, richtig herum?", ruled page and turn buttons, then "Als Vorlage nehmen" (primary) and "Abbrechen".
+- The state in one line ("Maßstab gemessen" or "Maßstab noch nicht gemessen", with why it matters in Soft Ink).
+- Three ruled tool cells, "Maßstab messen", "Räume erkennen" and "Verschieben"; the active one fills Dessau Yellow, as in the toolbar. Recognition is disabled until the scale is measured.
+- After two points: a length form framed by a 3px ink rule, with the primary "Maßstab setzen".
+- "Vorlage zeigen" and an opacity slider, then "Andere Vorlage" and "Vorlage entfernen".
+
+The canvas hint (top-left, below the zoom group on phones) leads through each tool and reports each recognition with its area and how to take it back.
+
+### Slider
+
+A ruled bar like the plan's scale bar: an 8px paper track with a 1px ink frame, filled in ink up to the value, and a square-cornered ink handle with a paper keyline.
 
 ## Do's and Don'ts
 
