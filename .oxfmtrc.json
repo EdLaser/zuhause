@@ -9,6 +9,8 @@
     "**/drizzle/meta/**",
     "bun.lock",
     "CHANGELOG.md",
-    ".release-please-manifest.json"
+    ".release-please-manifest.json",
+    "**/.nuxt/**",
+    "**/.output/**"
   ]
 }

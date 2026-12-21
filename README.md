@@ -17,14 +17,14 @@ bun install            # also enables the git hooks
 cp services/api/.env.example services/api/.env
 bun run db:up          # Postgres on localhost:5433
 bun run db:migrate
-bun run dev            # web: http://localhost:5173, API: http://localhost:3000
+bun run dev            # web: http://localhost:3001, API: http://localhost:3000
 ```
 
 ## Repository layout
 
 | Path            | What                                                             |
 | --------------- | ---------------------------------------------------------------- |
-| `apps/web`      | Web app (Vite, React, three.js)                                  |
+| `apps/web`      | Web app (Nuxt 4, Vue, three.js)                                  |
 | `services/api`  | HTTP API (Bun, Hono, Drizzle, Postgres)                          |
 | `packages/core` | Shared domain model, schemas and geometry                        |
 | `docs/`         | [Architecture](docs/architecture.md), [roadmap](docs/roadmap.md) |

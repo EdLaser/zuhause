@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc", "import", "react", "jsx-a11y", "vitest"],
+  "plugins": ["typescript", "unicorn", "oxc", "import", "jsx-a11y", "vitest", "vue"],
   "categories": {
     "correctness": "error",
     "suspicious": "warn",
@@ -13,7 +13,6 @@
         "allow": ["info", "warn", "error"]
       }
     ],
-    "react/react-in-jsx-scope": "off",
     "import/no-cycle": "error",
     "import/no-unassigned-import": [
       "warn",
@@ -22,5 +21,11 @@
       }
     ]
   },
-  "ignorePatterns": ["**/dist/**", "**/drizzle/**", "**/node_modules/**"]
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/drizzle/**",
+    "**/node_modules/**",
+    "**/.nuxt/**",
+    "**/.output/**"
+  ]
 }

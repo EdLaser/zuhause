@@ -4,7 +4,7 @@
 
 ```
 apps/        User-facing applications
-  web/       Web app (Vite + React). Native iOS/Android shells will wrap it later.
+  web/       Web app (Nuxt 4 in client-side mode). Native iOS/Android shells will wrap its static build later.
 services/    Backend services, each deployable on its own
   api/       HTTP API (Bun + Hono + Drizzle + Postgres)
 packages/    Shared libraries, consumed as TypeScript source
@@ -49,3 +49,12 @@ database.
 - **2D editor:** SVG. Crisp at any zoom, easy hit-testing, and dimension labels
   are plain text.
 - **3D view:** three.js, built from the same `Plan`.
+
+## Web app
+
+Nuxt 4 with `ssr: false`. The editor is fully interactive and gains nothing from
+server rendering, and `nuxt generate` produces the static bundle that native
+shells (such as Capacitor) need. The browser calls the API at
+`runtimeConfig.public.apiBase` (`/api` by default). Nuxt forwards `/api/**` to
+`API_URL` (default `http://localhost:3000`) in dev and when Nuxt's own server
+serves the app.
