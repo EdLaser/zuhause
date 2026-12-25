@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { placeOpening } from "./openings.ts";
-import { moveWall, rectangleSides, setWallLength, sharesWalls } from "./room-size.ts";
+import { movedWall, moveWall, rectangleSides, setWallLength, sharesWalls } from "./room-size.ts";
 import type { Opening, Plan, Point, Room } from "./schema.ts";
 
 const points = (...xy: [number, number][]): Point[] => xy.map(([x, y]) => ({ x, y }));
@@ -212,4 +212,15 @@ test("sharesWalls sees rooms behind a wall", () => {
   ];
   expect(sharesWalls({ rooms: [a, b, far] }, a)).toBe(true);
   expect(sharesWalls({ rooms: [a, b, far] }, far)).toBe(false);
+});
+
+describe("movedWall", () => {
+  test("is the one at the right or lower end", () => {
+    const room = box("a", 0, 0, 4000, 3000);
+    expect([0, 1, 2, 3].map((edge) => movedWall(room, edge))).toEqual([1, 2, 1, 2]);
+  });
+  test("is none where the wall runs on in the same line", () => {
+    const room = { outline: points([0, 0], [2000, 0], [4000, 0], [4000, 3000], [0, 3000]) };
+    expect(movedWall(room, 0)).toBeUndefined();
+  });
 });

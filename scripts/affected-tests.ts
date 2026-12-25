@@ -104,11 +104,27 @@ const E2E_COVERS: Record<string, string[]> = {
     "packages/core/src/{geometry,openings,plan}.ts",
     "services/api/src/projects/**",
   ],
-  "apps/web/e2e/phone-panel.spec.ts": [
+  "apps/web/e2e/phone-editor.spec.ts": [
     "apps/web/app/pages/projects/**",
     "apps/web/app/components/ProjectEditor.vue",
-    "apps/web/app/components/editor/{PanelHandle,EditorSidebar,EditorToolbar,RoomSize}.vue",
+    "apps/web/app/components/editor/**",
+    "apps/web/app/composables/{useKeyboardStrip,usePhone,usePhoneEditor,usePlanEditor}.ts",
+    "apps/web/app/utils/{openings,verdict,viewport}.ts",
+  ],
+  "apps/web/e2e/room-feedback.spec.ts": [
+    "apps/web/app/pages/projects/**",
+    "apps/web/app/components/ProjectEditor.vue",
+    "apps/web/app/components/editor/{EditorSidebar,PlanCanvas,RoomSize}.vue",
     "apps/web/app/composables/usePlanEditor.ts",
+    "apps/web/app/utils/{history,planes}.ts",
+    "packages/core/src/{openings,plan,room-size}.ts",
+  ],
+  "apps/web/e2e/keyboard-strip.spec.ts": [
+    "apps/web/app/pages/projects/**",
+    "apps/web/app/components/ProjectEditor.vue",
+    "apps/web/app/components/editor/{EditorSidebar,PlanCanvas,RoomSize,WallLengthField}.vue",
+    "apps/web/app/composables/{useKeyboardStrip,usePhone,usePhoneEditor,usePlanEditor}.ts",
+    "apps/web/app/utils/viewport.ts",
   ],
   "apps/web/e2e/room-size.spec.ts": [
     "apps/web/app/pages/projects/**",

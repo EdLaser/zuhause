@@ -4,6 +4,7 @@ import {
   type PlacementIssue,
   type Plan,
   type Point,
+  type ResizeRefusal,
 } from "@zuhause/core";
 
 export interface Verdict {
@@ -75,3 +76,9 @@ export function statusLabel(issues: PlacementIssue[] | undefined): string {
   if (issues.some((i) => i.kind === "collision")) return "Überlappt";
   return issues.some((i) => i.kind === "outside") ? "Ragt raus" : "Vor der Tür";
 }
+
+/** Why a wall stays where it is. */
+export const RESIZE_NOTES: Record<ResizeRefusal, string> = {
+  shape: "Das geht nicht: Eine Wand dieses Raums oder eines Nachbarraums würde zu kurz.",
+  opening: "Das geht nicht: Eine Tür oder ein Fenster hätte in der Wand keinen Platz mehr.",
+};

@@ -59,7 +59,9 @@ test("zoom the plan with two fingers without moving what lies under them", async
   expect(after.width / before.width).toBeLessThan(2.3);
   expect(Math.abs(after.x + after.width / 2 - x)).toBeLessThan(5);
 
-  // One finger alone moves the table.
+  // One finger alone moves the table once it is selected.
+  await fingers(page, [[x, y]], [[x, y]]);
+  await expect(page.getByRole("heading", { name: "Tisch" })).toBeVisible();
   await fingers(page, [[x, y]], [[x + 40, y]]);
   await expect
     .poll(
@@ -74,7 +76,8 @@ test("zoom the plan with two fingers without moving what lies under them", async
 
 test("two fingers leave no corner behind while drawing", async ({ project }) => {
   await page.goto(`/projects/${project.id}`);
-  await page.getByRole("button", { name: "Raum", exact: true }).click();
+  await page.getByRole("button", { name: /^Räume/ }).click();
+  await page.getByRole("button", { name: "Raum zeichnen" }).click();
   const box = (await page.getByRole("application", { name: "Grundriss" }).boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   const corners = page.locator("circle.draft-point, rect.draft-point");

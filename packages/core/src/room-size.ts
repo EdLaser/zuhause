@@ -181,6 +181,12 @@ function wallAtFarEnd(
   return { edge: wrap(edge + (atEnd ? 1 : -1), outline.length), atEnd };
 }
 
+/** The wall that moves when the wall `edge` gets a new length, unless only a corner in it does. */
+export function movedWall({ outline }: Pick<Room, "outline">, edge: number): number | undefined {
+  const far = wallAtFarEnd(outline, edge);
+  return far && !straightRun(outline, edge).includes(far.edge) ? far.edge : undefined;
+}
+
 /**
  * Gives one wall of a room a new length by moving the wall at its right or lower end, so the
  * room's left and upper side stay in place.

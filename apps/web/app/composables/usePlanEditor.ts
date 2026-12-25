@@ -52,8 +52,8 @@ const newId = () => crypto.randomUUID();
  * stays at the bottom.
  */
 const fitInsets = (size: { width: number }) =>
-  size.width < 600
-    ? { top: 78, right: 12, bottom: 36, left: 12 }
+  size.width < 600 || window.matchMedia(PHONE_QUERY).matches
+    ? { top: 88, right: 12, bottom: 36, left: 12 }
     : { top: 76, right: 32, bottom: 76, left: 32 };
 
 /**
@@ -122,8 +122,15 @@ export function usePlanEditor(project: Project, shareToken?: string) {
   }
   const canUndo = computed(() => history.value.past.length > 0);
   const canRedo = computed(() => history.value.future.length > 0);
-  const undoChange = () => (history.value = undo(history.value));
-  const redoChange = () => (history.value = redo(history.value));
+  /** Goes through the history. A room that comes back that way is selected, as it was before. */
+  function travel(step: typeof undo) {
+    const before = new Set(plan.value.rooms.map((r) => r.id));
+    history.value = step(history.value);
+    const back = plan.value.rooms.filter((r) => !before.has(r.id));
+    if (back.length === 1) selection.value = { kind: "room", id: back[0]!.id };
+  }
+  const undoChange = () => travel(undo);
+  const redoChange = () => travel(redo);
 
   // --- selection -------------------------------------------------------------
   const selectedFurniture = computed(() =>
@@ -270,19 +277,24 @@ export function usePlanEditor(project: Project, shareToken?: string) {
   /** The wall of the selected room whose length is being edited, shown on the plan. */
   const markedWall = ref<number>();
   watch(selection, () => (markedWall.value = undefined));
+  /** The wall whose length was tapped on the plan: its field takes the focus and clears this. */
+  const askedWall = ref<number>();
+  /** What kept a wall of the selected room from its last new place, until something changes. */
+  const wallRefusal = ref<ResizeRefusal>();
+  watch([plan, selection], () => (wallRefusal.value = undefined), { flush: "sync" });
 
-  /** Gives a wall of a room a new length, or says what keeps it from changing. */
-  function resizeWall(id: string, edge: number, length: number): ResizeRefusal | undefined {
+  /** Gives a wall of a room a new length, unless `wallRefusal` says what keeps it from changing. */
+  function resizeWall(id: string, edge: number, length: number) {
     const next = setWallLength(plan.value, id, edge, length, { shared: moveNeighbours.value });
-    if (typeof next === "string") return next;
-    apply(next);
-    return undefined;
+    if (typeof next === "string") wallRefusal.value = next;
+    else apply(next);
   }
 
   /** Shows a wall moved out of its room by `by` from where it is in `before`, as far as it can go. */
   function dragWall(before: Plan, id: string, edge: number, by: number) {
     const next = moveWall(before, id, edge, by, { shared: moveNeighbours.value });
-    if (typeof next !== "string") preview(next);
+    if (typeof next === "string") wallRefusal.value = next;
+    else preview(next);
   }
 
   const setStyle = (style: StyleId) => apply({ ...plan.value, style });
@@ -297,18 +309,39 @@ export function usePlanEditor(project: Project, shareToken?: string) {
     const s = selection.value;
     if (!s) return;
     const remove = { furniture: removeFurniture, room: removeRoom, opening: removeOpening }[s.kind];
+    const room = selectedRoom.value;
+    const left = room
+      ? plan.value.furniture.filter((f) => containsPoint(room.outline, f.position)).length
+      : 0;
     apply(remove(plan.value, s.id));
     selection.value = undefined;
+    if (room) removal.value = { name: room.name, left, plan: plan.value };
   }
+  const removal = shallowRef<{ name: string; left: number; plan: Plan }>();
+  /** The room just removed and how many pieces stood in it, until the next change or selection. */
+  const removedRoom = computed(() =>
+    removal.value?.plan === plan.value && !selection.value ? removal.value : undefined,
+  );
 
   function zoomBy(factor: number) {
     const c = { x: canvasSize.value.width / 2, y: canvasSize.value.height / 2 };
     viewport.value = zoomAt(viewport.value, c, factor);
   }
 
+  /** Moves the plan so that a room fills the canvas, with only `margin` pixels around it. */
+  function frameRoom(room: Room | undefined, margin = 24) {
+    if (room) showRoom(room, { top: margin, right: margin, bottom: margin, left: margin });
+  }
+
   function fitRoom(id: string) {
     const room = plan.value.rooms.find((r) => r.id === id);
     if (!room) return;
+    showRoom(room);
+    selection.value = { kind: "room", id };
+  }
+
+  /** Fits a room without selecting it. */
+  function showRoom(room: Room, insets = fitInsets(canvasSize.value)) {
     const xs = room.outline.map((p) => p.x);
     const ys = room.outline.map((p) => p.y);
     viewport.value = fitBounds(
@@ -317,9 +350,8 @@ export function usePlanEditor(project: Project, shareToken?: string) {
         max: { x: Math.max(...xs), y: Math.max(...ys) },
       },
       canvasSize.value,
-      fitInsets(canvasSize.value),
+      insets,
     );
-    selection.value = { kind: "room", id };
   }
 
   function fitView() {
@@ -333,7 +365,10 @@ export function usePlanEditor(project: Project, shareToken?: string) {
             max: { x: Math.max(drawn.max.x, image.max.x), y: Math.max(drawn.max.y, image.max.y) },
           }
         : (drawn ?? image ?? { min: { x: 0, y: 0 }, max: { x: 5000, y: 4000 } });
-    viewport.value = fitBounds(bounds, canvasSize.value, fitInsets(canvasSize.value));
+    const insets = fitInsets(canvasSize.value);
+    // On phones the hint for a scan lies over the plan; the lines to measure must stay free.
+    if (window.matchMedia(PHONE_QUERY).matches && SCAN_TOOLS.includes(tool.value)) insets.top = 120;
+    viewport.value = fitBounds(bounds, canvasSize.value, insets);
   }
 
   // --- fit changes stay marked until seen -------------------------------------
@@ -555,12 +590,17 @@ export function usePlanEditor(project: Project, shareToken?: string) {
     changeRoom,
     moveNeighbours,
     markedWall,
+    askedWall,
+    wallRefusal,
+    removedRoom,
     resizeWall,
     dragWall,
     rotateSelected,
     deleteSelected,
     fitView,
     fitRoom,
+    frameRoom,
+    showRoom,
     zoomBy,
     unseen,
     markSeen,

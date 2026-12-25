@@ -86,6 +86,7 @@ const wallsModel = computed({
   get: () => (cutWalls.value ? "cut" : "full"),
   set: (v) => (cutWalls.value = (Array.isArray(v) ? v[0] : v) !== "full"),
 });
+const touch = useTouch();
 </script>
 
 <template>
@@ -127,7 +128,8 @@ const wallsModel = computed({
       </Field>
     </template>
     <p v-if="!focusRoom && !selectedFurniture" class="hint">
-      Klick einen Raum oder ein Möbel an, um Boden, Wände oder Material einzeln zu wählen.
+      {{ touch ? "Tipp" : "Klick" }} einen Raum oder ein Möbel an, um Boden, Wände oder Material
+      einzeln zu wählen.
     </p>
 
     <h3>Wände im ganzen Plan</h3>

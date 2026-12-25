@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { area, containsPoint, guessCategory, type CreateCatalogItem } from "@zuhause/core";
+import { area, containsPoint, guessCategory, type CreateCatalogItem, planeOf } from "@zuhause/core";
+import type { PhonePart } from "~/composables/usePhoneEditor";
 import type { ConfirmedImport } from "../catalog/ImportPreview.vue";
 
 const editor = useEditor();
@@ -8,6 +9,7 @@ const {
   issues,
   selectedFurniture,
   selectedRoom,
+  removedRoom,
   selectedOpening,
   focusRoom,
   selection,
@@ -16,6 +18,18 @@ const {
   view,
   readonly,
 } = editor;
+
+// --- phones: one part at a time ---------------------------------------------------------
+const { phone, part, covers, toggle, close } = usePhoneParts();
+const shows = (...parts: PhonePart[]) =>
+  !phone.value || (!!part.value && parts.includes(part.value));
+const LIST_TITLES: Partial<Record<PhonePart, { id: string; text: string }>> = {
+  rooms: { id: "rooms-title", text: "Räume" },
+  furniture: { id: "furniture-title", text: "Möbel" },
+  add: { id: "add-title", text: "Möbel hinzufügen" },
+  scan: { id: "scan-title", text: "Grundriss-Vorlage" },
+};
+const listTitle = computed(() => (phone.value && part.value ? LIST_TITLES[part.value] : undefined));
 
 // --- add furniture -------------------------------------------------------------------
 const catalog = useCatalog();
@@ -186,6 +200,7 @@ const listed = computed(() => {
 const addSection = ref<HTMLElement>();
 const scanSection = ref<HTMLElement>();
 const { scan } = editor;
+const touch = useTouch();
 watch(
   () => scan.pending.value,
   async (pending) => {
@@ -194,9 +209,15 @@ watch(
     scanSection.value?.scrollIntoView({ block: "start" });
   },
 );
+// On phones the button that removes a room is further down than the message about it.
+const removedSection = ref<HTMLElement>();
+watch(removedRoom, () => removedSection.value?.scrollIntoView({ block: "nearest" }), {
+  flush: "post",
+});
 watch(tool, async (t, before) => {
-  // A scan tool raises the Vorlage section; show it from its top.
-  if (SCAN_TOOLS.includes(t) && !SCAN_TOOLS.includes(before)) {
+  // A scan tool raises the Vorlage section; show it from its top. On phones little of it shows, so
+  // every step starts there.
+  if (SCAN_TOOLS.includes(t) && (phone.value || !SCAN_TOOLS.includes(before))) {
     await nextTick();
     scanSection.value?.scrollIntoView({ block: "start" });
   }
@@ -211,19 +232,45 @@ watch(tool, async (t, before) => {
 </script>
 
 <template>
-  <aside class="sidebar">
-    <section v-if="view !== '2d' && !readonly" class="sec" aria-labelledby="look-title">
-      <h2 id="look-title" class="sec-title">Stil und Material</h2>
+  <aside class="sidebar" :class="{ phone }">
+    <header v-if="listTitle" class="list-head">
+      <h2 :id="listTitle.id" class="display">{{ listTitle.text }}</h2>
+      <Button @click="close()">{{ covers ? "Schließen" : "Fertig" }}</Button>
+    </header>
+
+    <section
+      v-if="view !== '2d' && !readonly"
+      v-show="shows('look')"
+      class="sec"
+      aria-labelledby="look-title"
+    >
+      <h2 id="look-title" class="sec-title" :class="{ 'sr-only': phone }">Stil und Material</h2>
       <EditorLookPanel />
     </section>
 
+    <!-- Always there, so screen readers hear what appears in it. -->
+    <div v-if="!phone" role="status">
+      <section v-if="removedRoom" ref="removedSection" class="sec removed">
+        <p>
+          <strong>{{ removedRoom.name }}</strong> ist entfernt.
+          <template v-if="removedRoom.left === 1">Ein Möbelstück bleibt im Plan stehen.</template>
+          <template v-else-if="removedRoom.left"
+            >{{ removedRoom.left }} Möbelstücke bleiben im Plan stehen.</template
+          >
+        </p>
+        <Button @click="editor.undo()">Raum zurückholen</Button>
+      </section>
+    </div>
+
     <section
       v-if="selectedFurniture && verdict"
+      v-show="shows('size', 'color', 'more')"
       class="sec inspector"
       aria-labelledby="inspector-title"
     >
-      <h2 id="inspector-title" class="display">{{ selectedFurniture.name }}</h2>
+      <h2 v-if="!phone" id="inspector-title" class="display">{{ selectedFurniture.name }}</h2>
       <EditorPieceAxonometry
+        v-if="!phone"
         class="axo"
         :dimensions="selectedFurniture.dimensions"
         :color="selectedFurniture.color"
@@ -235,7 +282,7 @@ watch(tool, async (t, before) => {
         {{ mmToCm(selectedFurniture.dimensions.depth) }} ×
         {{ mmToCm(selectedFurniture.dimensions.height) }} cm (Breite × Tiefe × Höhe)
       </p>
-      <div v-else class="dims">
+      <div v-else v-show="shows('size')" class="dims">
         <Field
           v-for="dim in ['width', 'depth', 'height'] as Dim[]"
           :key="dim"
@@ -251,21 +298,21 @@ watch(tool, async (t, before) => {
         </Field>
       </div>
 
-      <p v-if="selectedFurniture.source.type === 'shop'" class="src">
+      <p v-if="selectedFurniture.source.type === 'shop'" v-show="shows('more')" class="src">
         Aus dem Shop
         <a :href="selectedFurniture.source.url" target="_blank" rel="noopener noreferrer">{{
           selectedFurniture.source.shop
         }}</a>
       </p>
 
-      <div class="verdict" :class="{ fits: verdict.fits }" role="status">
+      <div v-if="!phone" class="verdict" :class="{ fits: verdict.fits }" role="status">
         <strong class="display">{{ verdict.headline }}</strong>
         <span v-for="finding in verdict.findings" :key="finding">{{ finding }}</span>
         <span v-if="verdict.suggestion">{{ verdict.suggestion }}</span>
       </div>
 
-      <div v-if="!readonly" class="strip">
-        <Button class="primary" title="Drehen (R)" @click="editor.rotateSelected(90)"
+      <div v-if="!readonly" v-show="shows('more')" class="strip">
+        <Button v-if="!phone" class="primary" title="Drehen (R)" @click="editor.rotateSelected(90)"
           >Drehen 90°</Button
         >
         <Button @click="editor.rotateSelected(-15)">−15°</Button>
@@ -274,10 +321,16 @@ watch(tool, async (t, before) => {
       </div>
 
       <!-- Keyed, so the choice closes when another piece is selected. -->
-      <ColorField v-if="!readonly" :key="selectedFurniture.id" v-model="colorModel" />
+      <ColorField
+        v-if="!readonly"
+        v-show="shows('color')"
+        :key="selectedFurniture.id"
+        v-model="colorModel"
+      />
 
       <EditorNameField
         v-if="!readonly"
+        v-show="shows('more')"
         :key="selectedFurniture.id"
         :name="selectedFurniture.name"
         :maxlength="200"
@@ -285,21 +338,29 @@ watch(tool, async (t, before) => {
       />
     </section>
 
-    <section v-else-if="selectedRoom" class="sec inspector room" aria-labelledby="room-title">
-      <h2 id="room-title" class="display">{{ selectedRoom.name }}</h2>
-      <p class="meta">
+    <section
+      v-else-if="selectedRoom"
+      v-show="shows('size', 'name')"
+      class="sec inspector"
+      aria-labelledby="room-title"
+    >
+      <h2 v-if="!phone" id="room-title" class="display">{{ selectedRoom.name }}</h2>
+      <p v-if="!phone" class="meta">
         {{ sqm(selectedRoom.outline) }} m² · {{ selectedRoom.outline.length }} Ecken
       </p>
-      <EditorRoomSize v-if="!readonly" :key="selectedRoom.id" :room="selectedRoom" />
+      <div v-if="!readonly" v-show="shows('size')" class="size">
+        <EditorRoomSize :key="selectedRoom.id" :room="selectedRoom" />
+      </div>
       <EditorNameField
         v-if="!readonly"
+        v-show="shows('name')"
         :key="selectedRoom.id"
         :name="selectedRoom.name"
         :maxlength="100"
         @rename="renameRoom"
       />
-      <div v-if="view !== 'tour' || !readonly" class="strip">
-        <Button v-if="view !== 'tour'" class="fit" @click="editor.fitRoom(selectedRoom.id)"
+      <div v-if="!phone && (view !== 'tour' || !readonly)" class="strip">
+        <Button v-if="view !== 'tour'" @click="editor.fitRoom(selectedRoom.id)"
           >Raum einpassen</Button
         >
         <Button
@@ -311,21 +372,43 @@ watch(tool, async (t, before) => {
       </div>
     </section>
 
-    <section v-else-if="selectedOpening && !readonly" class="sec" aria-labelledby="opening-title">
+    <section
+      v-else-if="selectedOpening && !readonly"
+      v-show="shows('size')"
+      class="sec"
+      aria-labelledby="opening-title"
+    >
       <EditorOpeningInspector :opening="selectedOpening" />
     </section>
 
-    <section v-if="tool === 'opening'" class="sec raised" aria-labelledby="openings-title">
-      <h2 id="openings-title" class="sec-title">Türen und Fenster</h2>
+    <section
+      v-if="tool === 'opening'"
+      v-show="shows('openings')"
+      class="sec raised"
+      aria-labelledby="openings-title"
+    >
+      <h2 id="openings-title" class="sec-title" :class="{ 'sr-only': phone }">Türen und Fenster</h2>
       <p v-if="!plan.rooms.length" class="empty">
         Zeichne zuerst einen Raum, dann setzt du Türen und Fenster in seine Wände.
       </p>
       <EditorOpeningPanel v-else />
     </section>
 
-    <section v-if="plan.furniture.length" class="sec" aria-labelledby="furniture-title">
-      <h2 id="furniture-title" class="sec-title">
-        {{ scope ? `Möbel · ${scope.name}` : "Möbel" }}
+    <section
+      v-if="plan.furniture.length || phone"
+      v-show="shows('furniture')"
+      class="sec"
+      aria-labelledby="furniture-title"
+    >
+      <Button v-if="phone && !readonly" class="primary" @click="toggle('add')"
+        >Möbel hinzufügen</Button
+      >
+      <component
+        :is="phone ? 'p' : 'h2'"
+        :id="phone ? undefined : 'furniture-title'"
+        class="sec-title"
+      >
+        {{ phone ? (scope?.name ?? "Im ganzen Plan") : scope ? `Möbel · ${scope.name}` : "Möbel" }}
         <button
           v-if="focusRoom && (scope ? listed.length < plan.furniture.length : true)"
           type="button"
@@ -334,8 +417,10 @@ watch(tool, async (t, before) => {
         >
           {{ scope ? `Alle ${plan.furniture.length} zeigen` : `Nur ${focusRoom.name}` }}
         </button>
-      </h2>
-      <p v-if="!listed.length" class="empty">In diesem Raum steht noch nichts.</p>
+      </component>
+      <p v-if="!listed.length" class="empty">
+        {{ scope ? "In diesem Raum steht noch nichts." : "Im Plan steht noch nichts." }}
+      </p>
       <table v-else class="pieces">
         <thead class="sr-only">
           <tr>
@@ -378,14 +463,17 @@ watch(tool, async (t, before) => {
       </table>
     </section>
 
-    <section class="sec" aria-labelledby="rooms-title">
-      <h2 id="rooms-title" class="sec-title">
+    <section v-show="shows('rooms')" class="sec" aria-labelledby="rooms-title">
+      <Button v-if="phone && !readonly" class="primary" @click="tool = 'room'"
+        >Raum zeichnen</Button
+      >
+      <h2 v-if="!phone" id="rooms-title" class="sec-title">
         Räume <span class="meta">{{ totalArea.toFixed(1).replace(".", ",") }} m²</span>
       </h2>
       <p v-if="!plan.rooms.length" class="empty">
         {{
           tool === "room"
-            ? "Klick auf dem Plan die Ecken deines Raums ab."
+            ? `${touch ? "Tipp" : "Klick"} auf dem Plan die Ecken deines Raums ab.`
             : "Noch kein Raum gezeichnet."
         }}
       </p>
@@ -399,7 +487,7 @@ watch(tool, async (t, before) => {
           >
             <span class="thumb-cell">
               <PlanThumb
-                :rooms="[{ outline: room.outline, plane: index }]"
+                :rooms="[{ outline: room.outline, plane: planeOf(plan.rooms, index) }]"
                 :mm-per-px="ROOM_THUMB_MM_PER_PX"
               />
             </span>
@@ -414,23 +502,25 @@ watch(tool, async (t, before) => {
 
     <section
       v-if="!readonly"
+      v-show="shows('rooms', 'scan')"
       ref="scanSection"
       class="sec"
       :class="{ raised: SCAN_TOOLS.includes(tool) || scan.pending.value }"
       aria-labelledby="scan-title"
     >
-      <h2 id="scan-title" class="sec-title">Grundriss-Vorlage</h2>
+      <h2 v-if="!phone || part !== 'scan'" id="scan-title" class="sec-title">Grundriss-Vorlage</h2>
       <EditorScanPanel />
     </section>
 
     <section
       v-if="!readonly"
+      v-show="shows('add')"
       ref="addSection"
       class="sec add"
       :class="{ raised: tool === 'furniture' }"
       aria-labelledby="add-title"
     >
-      <h2 id="add-title" class="sec-title">Möbel hinzufügen</h2>
+      <h2 v-if="!phone" id="add-title" class="sec-title">Möbel hinzufügen</h2>
       <p v-if="!plan.rooms.length" class="empty">
         Zeichne zuerst einen Raum, dann stellst du Möbel hinein.
       </p>
@@ -529,6 +619,15 @@ watch(tool, async (t, before) => {
 </template>
 
 <style scoped>
+.removed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.removed p {
+  margin: 0;
+}
 .sidebar {
   /* Contains the absolutely positioned screen-reader table header, so it cannot stretch the page. */
   position: relative;
@@ -565,6 +664,11 @@ watch(tool, async (t, before) => {
 h2:not(.sec-title) {
   font-size: 1.875rem;
   overflow-wrap: anywhere;
+}
+.size {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }
 /* The size belongs to the name above it. */
 h2 + .meta {
@@ -796,29 +900,75 @@ h2 + .meta {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (max-width: 760px) {
-  /* On a phone the answer comes first: name, verdict, actions, then the numbers. */
-  .inspector .axo {
-    display: none;
-  }
-  .inspector .verdict,
-  .inspector .strip {
-    order: -1;
-  }
-  .inspector h2,
-  .inspector h2 + .meta {
-    order: -2;
-  }
-  .strip :deep(.akaza-button) {
-    min-height: 2.75rem;
-  }
-  /* A room is there to be measured: its sizes come first, removing it last. Its button above the
-     plan already fits it. */
-  .inspector.room .strip {
-    order: 0;
-  }
-  .inspector.room .fit {
-    display: none;
-  }
+/* On phones: a list over the plan, or a few controls right above the bar. */
+.phone {
+  overscroll-behavior: contain;
+}
+.phone .sec {
+  /* Shown from its top, it starts below the heading that stays. */
+  scroll-margin-top: 3.25rem;
+  padding: 1rem;
+}
+.phone .sec.raised {
+  order: 0;
+}
+.phone .sec :deep(.akaza-button),
+.phone .row,
+.phone .link {
+  min-height: 2.75rem;
+}
+.phone .link {
+  max-width: none;
+}
+.phone .pieces td {
+  padding: 0;
+}
+.phone .pieces td.num {
+  padding-right: 0.75rem;
+}
+.phone .sec :deep(input),
+.phone .sec :deep(.akaza-number-field button) {
+  min-height: 2.75rem;
+}
+/* Choices to compare on the plan lie in one row, so the plan stays in sight. */
+.phone :deep(:is(.presets, .styles)) {
+  display: flex;
+  margin: 0 -1rem;
+  padding: 0 1rem;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.phone :deep(:is(.presets, .styles) > li) {
+  flex: none;
+}
+.phone :deep(.presets button) {
+  width: auto;
+  margin: 0 -1px 0 0;
+}
+.phone :deep(.styles button) {
+  width: 6.5rem;
+  margin: 0 -1px 0 0;
+}
+.list-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 1rem;
+  background: var(--paper);
+  border-bottom: var(--rule-heavy);
+}
+.list-head h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.list-head :deep(.akaza-button) {
+  align-self: stretch;
+  min-height: 3.25rem;
+  border: 0;
+  border-left: var(--rule-thin);
 }
 </style>

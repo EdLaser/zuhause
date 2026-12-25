@@ -19,6 +19,9 @@ import {
   type Plan,
   type Point,
   type Room,
+  planeOf,
+  rectangleSides,
+  movedWall,
 } from "@zuhause/core";
 import type { Box, SizeOnPiece } from "~/utils/measurements";
 
@@ -32,6 +35,8 @@ const FURNITURE_SNAP = 10;
 const WALL_SNAP = 10;
 /** How far the pointer has to move before a click on a wall or opening becomes a drag. */
 const DRAG_THRESHOLD_PX = 4;
+/** Fingers waver: this far is still a tap. */
+const TAP_PX = 10;
 const CLOSE_DISTANCE_PX = 12;
 /** A fingertip hides the corner it aims for. */
 const CLOSE_DISTANCE_TOUCH_PX = 24;
@@ -41,6 +46,9 @@ const cursor = ref<Point>();
 const draft = ref<Point[]>([]);
 const dragging = ref<string>();
 const touch = useTouch();
+const phone = usePhone();
+/** A wall or its length was tapped: the person wants to type it. */
+const emit = defineEmits<{ measure: [edge: number] }>();
 
 // --- sizing -------------------------------------------------------------------------
 let observer: ResizeObserver | undefined;
@@ -151,7 +159,7 @@ function openingSymbol(opening: Opening) {
       return {
         door: line(hinge, open),
         arc: pointsAttr(swing.slice(1).map(screen)),
-        ink: index < 0 ? "var(--ink)" : roomPlane(index).ink,
+        ink: index < 0 ? "var(--ink)" : roomPlane(planeOf(plan.value.rooms, index)).ink,
       };
     })();
   return {
@@ -183,11 +191,26 @@ function addOpeningAt(e: PointerEvent) {
   const opening = editor.newOpeningAt(worldPoint(e), WALL_REACH_PX / viewport.value.scale);
   openingNote.value = opening
     ? undefined
-    : "Hier passt nichts hin. Klick auf eine Wand, die lang genug und dort noch frei ist.";
+    : `Hier passt nichts hin. ${touch.value ? "Tipp" : "Klick"} auf eine Wand, die lang genug und dort noch frei ist.`;
   if (opening) editor.createOpening(opening);
 }
 
 // --- walls of the selected room, to drag them -----------------------------------------------
+/** How far the arrow on the moving wall reaches to either side. */
+const ARROW_REACH = 26;
+
+/** The wall that moves when the one being edited gets a new length. */
+const movingWall = computed(() => {
+  const [room, marked] = [editor.selectedRoom.value, editor.markedWall.value];
+  return room && marked !== undefined ? movedWall(room, marked) : undefined;
+});
+/** The panel names the walls of any other shape than a rectangle by number, and so do the grips. */
+const numbered = computed(
+  () =>
+    !!editor.selectedRoom.value &&
+    !editor.readonly &&
+    !rectangleSides(editor.selectedRoom.value.outline),
+);
 const walls = computed(() => {
   const room = editor.selectedRoom.value;
   if (!room || editor.readonly) return [];
@@ -210,6 +233,9 @@ const walls = computed(() => {
       path: line(a, b),
       grip: { x: a.x + (b.x - a.x) * at, y: a.y + (b.y - a.y) * at },
       cursor: cursors[((Math.round(angle / 45) % 4) + 4) % 4],
+      number: numbered.value ? index + 1 : undefined,
+      size: numbered.value ? 18 : 10,
+      arrow: movingWall.value === index ? angle : undefined,
     };
   });
 });
@@ -294,6 +320,13 @@ function onPointerDown(e: PointerEvent) {
   const target = (e.target as Element).closest<SVGElement>("[data-kind]");
   const kind = target?.dataset.kind;
   const id = target?.dataset.id;
+  if (e.pointerType === "touch" && tool.value !== "opening") {
+    const own = id && selection.value?.kind === kind && selection.value?.id === id;
+    const grip = kind === "wall" && (e.target as Element).closest("[data-grip]");
+    // A finger moves only what is selected; anywhere else it moves the plan, and a tap selects.
+    onTap(e, tapped(e, target));
+    if (!grip && !(own && kind !== "room")) return startPan(e);
+  }
   if (kind === "furniture" && id) {
     selection.value = { kind: "furniture", id };
     if (editor.readonly) return startPan(e);
@@ -316,9 +349,6 @@ function onPointerDown(e: PointerEvent) {
   }
   if (tool.value === "opening") return onTap(e, addOpeningAt);
   if (kind === "wall" && editor.selectedRoom.value) {
-    // A finger moving the plan easily starts on a wall: only the grip moves the wall then.
-    if (e.pointerType === "touch" && !(e.target as Element).closest("[data-grip]"))
-      return startPan(e);
     drag = {
       kind: "wall",
       room: editor.selectedRoom.value,
@@ -331,6 +361,21 @@ function onPointerDown(e: PointerEvent) {
   }
   selection.value = kind === "room" && id ? { kind: "room", id } : undefined;
   startPan(e);
+}
+
+/** What a finger does that went down on `target` and lifts again without having moved. */
+function tapped(down: PointerEvent, target: SVGElement | null) {
+  const from = screenPoint(down);
+  return (up: PointerEvent) => {
+    const to = screenPoint(up);
+    if (Math.hypot(to.x - from.x, to.y - from.y) > TAP_PX) return;
+    const { kind, id, index } = target?.dataset ?? {};
+    if (kind === "wall" || kind === "length") {
+      if (phone.value) emit("measure", Number(index));
+    } else if (!kind || !id) selection.value = undefined;
+    else if (selection.value?.id !== id)
+      selection.value = { kind: kind as "furniture" | "room" | "opening", id };
+  };
 }
 
 function startPan(e: PointerEvent) {
@@ -442,7 +487,7 @@ const closable = computed(() => draft.value.length >= 3 && area(draft.value) > 0
 function finishRoom() {
   if (closable.value) {
     const room = editor.createRoom(draft.value);
-    if (window.matchMedia("(max-width: 760px)").matches) drawnRoom = room.id;
+    if (phone.value) drawnRoom = room.id;
   }
   draft.value = [];
 }
@@ -495,11 +540,13 @@ const measureLine = computed(() => {
 /** The pointer without snapping: measuring and recognising work on the image, not the grid. */
 const worldFree = ref<Point>();
 
+const tapInto = computed(() => (touch.value ? "Tipp in" : "Klick in"));
+
 async function detectRoom(e: PointerEvent) {
   const world = worldPoint(e);
   const existing = plan.value.rooms.find((r) => containsPoint(r.outline, world));
   if (existing) {
-    scan.note.value = `Hier liegt schon „${existing.name}“. Klick in einen anderen Raum.`;
+    scan.note.value = `Hier liegt schon „${existing.name}“. ${tapInto.value} einen anderen Raum.`;
     return;
   }
   scan.note.value = undefined;
@@ -507,15 +554,14 @@ async function detectRoom(e: PointerEvent) {
   if (result.ok) {
     const room = editor.createRoom(result.outline, true);
     const sqm = (area(room.outline) / 1e6).toFixed(1).replace(".", ",");
-    scan.note.value = `„${room.name}“ erkannt, ${sqm} m². Passt die Form nicht, nimm sie mit ⌘Z zurück.`;
+    scan.note.value = `„${room.name}“ erkannt, ${sqm} m². Passt die Form nicht, nimm sie mit ${touch.value ? "„Rückgängig“" : "⌘Z"} zurück.`;
     return;
   }
   scan.note.value = {
-    "on-wall": "Da ist eine Wand. Klick in die freie Fläche des Raums.",
+    "on-wall": `Da ist eine Wand. ${tapInto.value} die freie Fläche des Raums.`,
     open: "Um diese Stelle ist kein geschlossener Raum zu erkennen. Zeichne ihn mit „Raum zeichnen“ nach.",
-    "too-small":
-      "Die Fläche ist kleiner als 1 m², vermutlich ein Möbel oder eine Beschriftung. Klick in die freie Fläche des Raums.",
-    outside: "Klick auf die Vorlage.",
+    "too-small": `Die Fläche ist kleiner als 1 m², vermutlich ein Möbel oder eine Beschriftung. ${tapInto.value} die freie Fläche des Raums.`,
+    outside: touch.value ? "Tipp auf die Vorlage." : "Klick auf die Vorlage.",
     failed:
       "Die Vorlage konnte nicht ausgewertet werden. Zeichne den Raum mit „Raum zeichnen“ nach.",
   }[result.reason];
@@ -526,9 +572,11 @@ const scanHint = computed(() => {
   if (tool.value === "measure")
     return {
       text: [
-        "Klick den Anfang einer Strecke, deren Länge du kennst, zum Beispiel einer bemaßten Wand.",
-        "Klick das Ende der Strecke.",
-        "Gib rechts ein, wie lang die Strecke ist.",
+        touch.value
+          ? "Tipp den Anfang einer Strecke an, deren Länge du kennst, zum Beispiel einer bemaßten Wand."
+          : "Klick den Anfang einer Strecke, deren Länge du kennst, zum Beispiel einer bemaßten Wand.",
+        touch.value ? "Tipp das Ende der Strecke an." : "Klick das Ende der Strecke.",
+        "Gib ein, wie lang die Strecke ist.",
       ][Math.min(measure.value.length, 2)],
       aside: "Esc bricht ab",
     };
@@ -536,7 +584,7 @@ const scanHint = computed(() => {
     return scan.analysing.value
       ? { text: "Die Vorlage wird ausgewertet …" }
       : {
-          text: scan.note.value ?? "Klick in einen Raum auf der Vorlage.",
+          text: scan.note.value ?? `${tapInto.value} einen Raum auf der Vorlage.`,
           aside: scan.note.value ? undefined : "Esc beendet",
         };
   if (tool.value === "align")
@@ -677,6 +725,8 @@ interface EdgeLabel {
   text: string;
   ink: string;
   angle?: number;
+  /** Set for the walls of the selected room, whose lengths can be typed. */
+  edge?: number;
 }
 
 /**
@@ -684,7 +734,7 @@ interface EdgeLabel {
  * is where on the stretch it stands, from 0 to 1.
  */
 function edgeLabel(room: Room, a: Point, b: Point, along = 0.5) {
-  const ink = roomPlane(plan.value.rooms.indexOf(room)).ink;
+  const ink = roomPlane(planeOf(plan.value.rooms, plan.value.rooms.indexOf(room))).ink;
   const sa = screen(a);
   const sb = screen(b);
   const len = Math.hypot(sb.x - sa.x, sb.y - sa.y) || 1;
@@ -692,8 +742,9 @@ function edgeLabel(room: Room, a: Point, b: Point, along = 0.5) {
   const mid = { x: sa.x + (sb.x - sa.x) * along, y: sa.y + (sb.y - sa.y) * along };
   const text = formatLength(Math.hypot(b.x - a.x, b.y - a.y));
   const box = { w: text.length * 8 + 4, h: 16 };
-  // Clear the wall by half the label's extent across it, plus a gap.
-  const gap = Math.abs(n.x) * (box.w / 2 + 8) + Math.abs(n.y) * (box.h / 2 + 6);
+  // Clear the wall by half the label's extent across it, plus a gap. A number needs more of it.
+  const wider = numbered.value && room === editor.selectedRoom.value ? 4 : 0;
+  const gap = wider + Math.abs(n.x) * (box.w / 2 + 8) + Math.abs(n.y) * (box.h / 2 + 6);
   const inward = { x: mid.x + n.x * gap, y: mid.y + n.y * gap };
   const at = insideRoom(room.outline, inward)
     ? inward
@@ -719,16 +770,25 @@ function boxWithin(outline: Point[] | undefined, p: Point, box: { w: number; h: 
 const ALONG_WALL = [0.5, 0.35, 0.65, 0.2, 0.8];
 
 /**
- * The lengths of all walls: inside the room where furniture leaves space, otherwise in front of
+ * The lengths of the walls of `rooms`: inside the room where furniture leaves space, otherwise in front of
  * the apartment along the wall. `taken` are labels already there.
  */
-function allEdgeLabels(taken: EdgeLabel[], measured: (room: Room, edge: number) => boolean) {
+function placedEdgeLabels(
+  rooms: readonly Room[],
+  taken: EdgeLabel[] = [],
+  measured: (room: Room, edge: number) => boolean = () => false,
+) {
   const labels = [...taken];
+  const grips = walls.value.map(({ grip, size, arrow }) => {
+    const side = arrow === undefined ? size : 2 * ARROW_REACH;
+    return boxAt(grip, { w: side, h: side });
+  });
   const clear = (at: Point, box: { w: number; h: number }) =>
     free(at.x, at.y, box) &&
     !boxesOverlap(scaleBarBox.value, boxAt(at, box)) &&
+    grips.every((grip) => !boxesOverlap(grip, boxAt(at, box))) &&
     labels.every((l) => !boxesOverlap(boxAt(l.at, l.box), boxAt(at, box)));
-  for (const room of plan.value.rooms)
+  for (const room of rooms)
     room.outline.forEach((a, edge) => {
       if (measured(room, edge)) return;
       const b = room.outline[(edge + 1) % room.outline.length]!;
@@ -736,7 +796,8 @@ function allEdgeLabels(taken: EdgeLabel[], measured: (room: Room, edge: number) 
       const inside = tries.find(
         (l) => l.length >= l.extent && boxWithin(room.outline, l.at, l.box) && clear(l.at, l.box),
       );
-      if (inside) return labels.push(inside);
+      const own = room === editor.selectedRoom.value ? { edge } : {};
+      if (inside) return labels.push({ ...inside, ...own });
       const angle = uprightAngle((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI);
       for (const { text, box: flat, length, mid, n, outward } of tries) {
         const box = turnedSize(flat, angle);
@@ -744,10 +805,8 @@ function allEdgeLabels(taken: EdgeLabel[], measured: (room: Room, edge: number) 
         const by = outward * (flat.h / 2 + 7);
         const at = { x: mid.x + n.x * by, y: mid.y + n.y * by };
         if (length >= flat.w && boxWithin(undefined, at, box) && clear(at, box))
-          return labels.push({ at, box, text, angle, ink: "var(--ink)" });
+          return labels.push({ at, box, text, angle, ink: "var(--ink)", ...own });
       }
-      // The selected room always shows its walls.
-      if (editor.selectedRoom.value === room) labels.push(tries[0]!);
     });
   return labels;
 }
@@ -768,12 +827,17 @@ const edgeLabels = computed<EdgeLabel[]>(() => {
       edgeLabel(room, corner(opening.edge), placed.a),
       edgeLabel(room, placed.b, corner(opening.edge + 1)),
     ].filter((l) => l.length > l.box.w && free(l.at.x, l.at.y, l.box, opening.id));
-    return all ? allEdgeLabels(beside, (r, edge) => r === room && edge === opening.edge) : beside;
+    return all
+      ? placedEdgeLabels(plan.value.rooms, beside, (r, edge) => r === room && edge === opening.edge)
+      : beside;
   }
-  if (all) return allEdgeLabels([], () => false);
-  return (
-    room?.outline.map((a, i) => edgeLabel(room, a, room.outline[(i + 1) % room.outline.length]!)) ??
-    []
+  // The selected room's come first: they get the best places.
+  const others = all ? plan.value.rooms.filter((r) => r !== room) : [];
+  // The arrow stands where the moving wall has its label.
+  return placedEdgeLabels(
+    room ? [room, ...others] : others,
+    [],
+    (r, edge) => r === room && edge === movingWall.value,
   );
 });
 
@@ -822,7 +886,18 @@ const roomLabels = computed(() => {
           Math.abs(c.x - e.at.x) > (box.w + e.box.w) / 2 ||
           Math.abs(c.y - e.at.y) > (box.h + e.box.h) / 2,
       );
-    const at = candidates.find((c) => inside(c) && free(c.x, c.y, box) && clearOfWalls(c));
+    const width = widthLine.value;
+    const clearOfWidth = (c: Point) =>
+      !width ||
+      !boxesOverlap(boxAt(c, box), {
+        x: (width.x1 + width.x2) / 2,
+        y: (width.y + width.textY) / 2,
+        w: Math.max(width.x2 - width.x1, width.text.length * 8.5 + 8),
+        h: 34,
+      });
+    const at = candidates.find(
+      (c) => inside(c) && free(c.x, c.y, box) && clearOfWalls(c) && clearOfWidth(c),
+    );
     if (!at) return [];
     return [
       {
@@ -830,7 +905,7 @@ const roomLabels = computed(() => {
         name: room.name,
         area: `${(area(room.outline) / 1e6).toFixed(1).replace(".", ",")} m²`,
         at,
-        ink: roomPlane(index).ink,
+        ink: roomPlane(planeOf(plan.value.rooms, index)).ink,
       },
     ];
   });
@@ -908,7 +983,8 @@ const pieceSizes = computed(() => {
       );
     if (spot) {
       taken.push(spot.box);
-      const ink = roomIndex < 0 ? "var(--ink)" : roomPlane(roomIndex).ink;
+      const ink =
+        roomIndex < 0 ? "var(--ink)" : roomPlane(planeOf(plan.value.rooms, roomIndex)).ink;
       labels.push({ id: item.id, at: spot.at, lines: spot.lines, angle: 0, ink });
       continue;
     }
@@ -955,7 +1031,7 @@ const widthLine = computed(() => {
     ].every((p) => insideRoom(room.outline, p)) &&
     free(cx, (c.y + c.textY) / 2, { w: Math.max(x2 - x1, label.w), h: 30 }, item.id);
   const at = candidates.find(fits);
-  return at && { x1, x2, ...at, text, ink: roomPlane(roomIndex).ink };
+  return at && { x1, x2, ...at, text, ink: roomPlane(planeOf(plan.value.rooms, roomIndex)).ink };
 });
 
 const draftPreview = computed(() => {
@@ -987,6 +1063,7 @@ const isSelectedRoom = (id: string) =>
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
     @pointercancel="onPointerUp"
+    @touchend.prevent
     @pointerleave="cursor = undefined"
     @dblclick="tool === 'room' && finishRoom()"
   >
@@ -1037,7 +1114,7 @@ const isSelectedRoom = (id: string) =>
         :points="pointsAttr(room.outline)"
         class="room"
         :class="{ selected: isSelectedRoom(room.id) }"
-        :style="{ fill: roomPlane(index).fill }"
+        :style="{ fill: roomPlane(planeOf(plan.rooms, index)).fill }"
         data-kind="room"
         :data-id="room.id"
       />
@@ -1094,6 +1171,20 @@ const isSelectedRoom = (id: string) =>
       />
     </g>
 
+    <g v-if="phone && tool === 'select' && !editor.readonly">
+      <template v-for="(label, i) in edgeLabels" :key="i">
+        <rect
+          v-if="label.edge !== undefined"
+          :x="label.at.x - label.box.w / 2 - 8"
+          :y="label.at.y - label.box.h / 2 - 12"
+          :width="label.box.w + 16"
+          :height="label.box.h + 24"
+          class="length"
+          data-kind="length"
+          :data-index="label.edge"
+        />
+      </template>
+    </g>
     <!-- Under doors and windows, so those stay the first to be grabbed. -->
     <g v-if="tool === 'select'" class="wall-grips">
       <g
@@ -1107,7 +1198,23 @@ const isSelectedRoom = (id: string) =>
         <path v-if="editor.markedWall.value === wall.index" :d="wall.path" class="marked" />
         <g data-grip>
           <circle :cx="wall.grip.x" :cy="wall.grip.y" :r="touch ? 22 : 16" class="reach" />
-          <rect :x="wall.grip.x - 5" :y="wall.grip.y - 5" width="10" height="10" class="grip" />
+          <!-- The wall that moves when the marked one gets a new length. -->
+          <path
+            v-if="wall.arrow !== undefined"
+            d="M-26 0H26M-19 -7L-26 0L-19 7M19 -7L26 0L19 7"
+            :transform="`translate(${wall.grip.x} ${wall.grip.y}) rotate(${wall.arrow})`"
+            class="arrow"
+          />
+          <rect
+            :x="wall.grip.x - wall.size / 2"
+            :y="wall.grip.y - wall.size / 2"
+            :width="wall.size"
+            :height="wall.size"
+            class="grip"
+          />
+          <text v-if="wall.number" :x="wall.grip.x" :y="wall.grip.y" class="number">
+            {{ wall.number }}
+          </text>
         </g>
       </g>
     </g>
@@ -1361,6 +1468,20 @@ const isSelectedRoom = (id: string) =>
   stroke: var(--ink);
   stroke-width: 1.5;
 }
+.wall-grips .number {
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--ink);
+  pointer-events: none;
+}
+.wall-grips .arrow {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  pointer-events: none;
+}
 .wall-grips .marked {
   fill: none;
   stroke: var(--yellow);
@@ -1504,6 +1625,9 @@ const isSelectedRoom = (id: string) =>
 }
 .draft-point.first {
   fill: var(--yellow);
+}
+.length {
+  fill: transparent;
 }
 .labels {
   pointer-events: none;

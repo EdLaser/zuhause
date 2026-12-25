@@ -5,6 +5,7 @@ const editor = useEditor();
 const { tool, saveState, canUndo, canRedo, name, project, readonly } = editor;
 const sharing = ref(false);
 const online = useOnline();
+const phone = usePhone();
 
 // Phones and narrow windows get shorter tool labels so the tools and Rückgängig fit one row.
 const narrow = ref(false);
@@ -45,7 +46,7 @@ const saveLabel = computed(
 </script>
 
 <template>
-  <header class="toolbar">
+  <header class="toolbar" :class="{ phone }">
     <NuxtLink to="/" class="brand display" aria-label="zuhause, alle Projekte">zuhause</NuxtLink>
     <p v-if="readonly" class="shared-name">
       <strong>{{ name }}</strong>
@@ -54,6 +55,7 @@ const saveLabel = computed(
     <Input v-else v-model="name" class="project-name" aria-label="Projektname" />
     <div v-if="!readonly" class="cells">
       <ToggleGroup
+        v-if="!phone"
         v-model="toolModel"
         :options="tools"
         type="single"
@@ -203,62 +205,70 @@ const saveLabel = computed(
     font-size: 0.8125rem;
   }
 }
-@media (max-width: 760px) {
-  .toolbar {
-    flex-wrap: wrap;
-    height: auto;
+/* On phones one row: the name with its state below, Rückgängig, Teilen. The tools are in the bar. */
+.toolbar.phone {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: 1fr 1fr;
+  height: 3.25rem;
+}
+.phone > :is(.brand, .cells, .share) {
+  grid-row: 1 / -1;
+}
+.phone .brand {
+  padding: 0 0.75rem;
+  font-size: 1.375rem;
+}
+.phone .cells {
+  grid-column: 3;
+}
+.phone .history :deep(.akaza-button:last-child) {
+  border-right: 0;
+}
+.phone .history .redo {
+  display: none;
+}
+.phone :is(.project-name, .shared-name, .save) {
+  grid-column: 2;
+  align-self: end;
+  width: auto;
+  margin: 0;
+  padding: 0 0.75rem;
+}
+/* The whole height is there to tap, the state lies over its lower part. */
+.phone .project-name {
+  grid-row: 1 / -1;
+  align-self: stretch;
+  height: auto;
+  padding-bottom: 1.25rem;
+}
+.phone .shared-name {
+  grid-row: 1;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.phone .save {
+  grid-row: 2;
+  align-self: start;
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+@media (max-width: 350px) {
+  .phone .brand {
+    padding: 0 0.5rem;
+    font-size: 1.125rem;
   }
-  .brand {
-    padding: 0.75rem 1rem;
-  }
-  .project-name {
-    width: auto;
-    min-width: 0;
-    flex: 1;
-    margin: 0 0.5rem;
-  }
-  .save {
-    order: 1;
-    padding: 0 0.75rem 0 0;
-    font-size: 0.8125rem;
-  }
-  .toolbar :deep(.share) {
-    order: 1;
-    padding: 0 0.9rem;
-    font-size: 0.8125rem;
-  }
-  /* Row two: the tools and Rückgängig as equal ruled cells across the full width. */
-  .cells {
-    order: 2;
-    flex: 1 0 100%;
-    height: 2.75rem;
-    border-top: var(--rule-thin);
-  }
-  .cells :deep(.akaza-toggle-group) {
-    flex: 3;
-  }
-  .cells :deep(.akaza-toggle-group-item) {
-    flex: 1 1 auto;
-  }
-  .history {
-    flex: 1.2;
-  }
-  .cells :deep(.akaza-toggle-group-item),
-  .cells :deep(.akaza-button) {
+  .toolbar.phone .history :deep(.akaza-button),
+  .toolbar.phone :deep(.share) {
     padding: 0 0.4rem;
     font-size: 0.8125rem;
   }
-  .cells :deep(.akaza-toggle-group-item:first-child) {
-    border-left: 0;
-  }
-  .history :deep(.akaza-button) {
-    flex: 1;
-  }
-  .history :deep(.akaza-button:last-child) {
-    border-right: 0;
-  }
-  .history .redo {
-    display: none;
+  .phone :is(.project-name, .shared-name, .save) {
+    padding-right: 0.4rem;
+    padding-left: 0.4rem;
   }
 }
 </style>
