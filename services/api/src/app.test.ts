@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { CatalogItem, ImportedProduct, Project } from "@zuhause/core";
 import { createApp } from "./app.ts";
+import type { Auth } from "./auth/auth.ts";
 import { memoryCatalogRepository } from "./catalog/repository.ts";
 import { memoryImageRepository } from "./images/repository.ts";
 import { memoryBlobStore } from "./images/store.ts";
@@ -9,19 +10,42 @@ import { memoryProjectRepository } from "./projects/repository.ts";
 
 const SHOP_PAGE = `<html><head><title>Sofa Lund</title></head><body><p>Maße (B x T x H): 228 x 95 x 84 cm</p></body></html>`;
 
-/** The app over in-memory storage; `blobs` is the object store, to check what is kept. */
+/** Stands in for the session cookie: whoever the `x-user` header names is signed in. */
+const auth: Auth = {
+  handler: async () => new Response(null, { status: 404 }),
+  async getUser(headers) {
+    const id = headers.get("x-user");
+    return id ? { id, name: id, email: `${id}@example.com` } : undefined;
+  },
+};
+
+/**
+ * The app over in-memory storage; `blobs` is the object store, to check what is kept. Requests
+ * come from "anna" unless `as` says otherwise (`null` for nobody).
+ */
 const setupWithStore = () => {
   const projects = memoryProjectRepository();
   const blobs = memoryBlobStore();
-  const app = createApp({
+  const api = createApp({
+    auth,
+    webUrl: "http://localhost:3001",
     projects,
     catalog: memoryCatalogRepository(),
-    images: memoryImageRepository(projects, blobs),
+    images: memoryImageRepository(blobs),
     fetchPage: async (url) => {
       if (url.includes("intranet")) throw new PageFetchError("blocked");
       return SHOP_PAGE;
     },
   });
+  const app = {
+    request: (path: string, init: RequestInit = {}, as: string | null = "anna") =>
+      Promise.resolve(
+        api.request(path, {
+          ...init,
+          headers: { ...(init.headers as Record<string, string>), ...(as ? { "x-user": as } : {}) },
+        }),
+      ),
+  };
   return { app, blobs };
 };
 const setup = () => setupWithStore().app;

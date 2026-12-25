@@ -1,8 +1,7 @@
 import type { UnderlayMime } from "@zuhause/core";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { planImages, projects } from "../db/schema.ts";
-import type { ProjectRepository } from "../projects/repository.ts";
+import { planImages } from "../db/schema.ts";
 import { imageKey, type BlobStore } from "./store.ts";
 
 export interface StoredImage {
@@ -11,8 +10,8 @@ export interface StoredImage {
 }
 
 export interface ImageRepository {
-  /** Stores an image for a project; undefined when the project does not exist. */
-  create(projectId: string, image: StoredImage): Promise<string | undefined>;
+  /** Stores an image for an existing project. */
+  create(projectId: string, image: StoredImage): Promise<string>;
   get(projectId: string, imageId: string): Promise<StoredImage | undefined>;
   /** Deletes the stored bytes of every image of a project, before the project itself goes. */
   removeAll(projectId: string): Promise<void>;
@@ -22,11 +21,6 @@ export interface ImageRepository {
 export function drizzleImageRepository(db: Db, store: BlobStore): ImageRepository {
   return {
     async create(projectId, image) {
-      const [project] = await db
-        .select({ id: projects.id })
-        .from(projects)
-        .where(eq(projects.id, projectId));
-      if (!project) return undefined;
       const [row] = await db
         .insert(planImages)
         .values({ projectId, mime: image.mime, size: image.data.byteLength })
@@ -61,14 +55,10 @@ export function drizzleImageRepository(db: Db, store: BlobStore): ImageRepositor
 }
 
 /** In-memory records over any blob store, for tests and for running without a database. */
-export function memoryImageRepository(
-  projectRepo: ProjectRepository,
-  store: BlobStore,
-): ImageRepository {
+export function memoryImageRepository(store: BlobStore): ImageRepository {
   const records = new Map<string, { projectId: string; mime: UnderlayMime }>();
   return {
     async create(projectId, image) {
-      if (!(await projectRepo.get(projectId))) return undefined;
       const id = crypto.randomUUID();
       await store.put(imageKey(projectId, id), image.data, image.mime);
       records.set(id, { projectId, mime: image.mime });

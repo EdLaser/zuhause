@@ -20,8 +20,11 @@ export type RecogniseResult =
  * The floor plan image under a project's plan: loads it from the API, keeps how it is shown
  * (per project, in this browser), and recognises rooms on it.
  */
-export function useScan(projectId: string, plan: Ref<Plan>) {
-  const api = useApi();
+export function useScan(
+  projectId: string,
+  plan: Readonly<Ref<Plan>>,
+  loadPlanImage: (imageId: string) => Promise<Blob>,
+) {
   const underlay = computed(() => plan.value.underlay);
 
   // --- the image ------------------------------------------------------------------------
@@ -39,7 +42,7 @@ export function useScan(projectId: string, plan: Ref<Plan>) {
     if (!imageId) return (imageState.value = "none");
     imageState.value = "loading";
     try {
-      const fetched = await api.getPlanImage(projectId, imageId);
+      const fetched = await loadPlanImage(imageId);
       if (loadedId !== imageId) return;
       blob = fetched;
       imageUrl.value = URL.createObjectURL(fetched);

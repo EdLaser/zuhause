@@ -66,7 +66,8 @@ All four of these are core, and together they define the product:
   The current scaffold copy is English and is expected to move to German.
 - Terminology: a **project** is one home being planned; a **plan** holds its
   **rooms** and **furniture** (**pieces**).
-- Undecided: accounts and sharing, how shop data is extracted, and how floor
+- Accounts: a project belongs to one person, who shares it by link, to view or to plan together.
+- Undecided: how shop data is extracted, and how floor
   plan scans are recognised.
 
 ## Brand Commitments

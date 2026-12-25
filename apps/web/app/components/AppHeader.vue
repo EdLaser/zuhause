@@ -1,14 +1,18 @@
 <script setup lang="ts">
 /** Top bar of the overview pages: the brand block and the two places, ruled into cells. */
+const { user } = useSession();
 </script>
 
 <template>
   <header class="app-header">
     <NuxtLink to="/" class="brand display" aria-label="zuhause, Startseite">zuhause</NuxtLink>
-    <nav aria-label="Hauptnavigation">
+    <nav v-if="user" aria-label="Hauptnavigation">
       <NuxtLink to="/" class="cell" exact-active-class="current">Wohnungen</NuxtLink>
       <NuxtLink to="/catalog" class="cell" active-class="current">Katalog</NuxtLink>
     </nav>
+    <NuxtLink v-if="user" to="/account" class="cell account" active-class="current"
+      ><span>{{ user.name }}</span></NuxtLink
+    >
   </header>
 </template>
 
@@ -42,6 +46,17 @@ nav {
   text-decoration: none;
   border-right: var(--rule-thin);
 }
+.account {
+  margin-left: auto;
+  min-width: 0;
+  border-right: 0;
+  border-left: var(--rule-thin);
+}
+.account span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .cell:hover:not(.current) {
   background: var(--ground);
 }
@@ -54,10 +69,11 @@ nav {
 }
 @media (max-width: 560px) {
   .brand {
-    padding: 0 1rem;
+    padding: 0 0.75rem;
+    font-size: 1.375rem;
   }
   .cell {
-    padding: 0 0.9rem;
+    padding: 0 0.7rem;
   }
 }
 </style>

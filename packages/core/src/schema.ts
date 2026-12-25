@@ -152,10 +152,23 @@ export const Plan = z.object({
 });
 export type Plan = z.infer<typeof Plan>;
 
+/**
+ * What a person may do with a project: its owner also decides who else has access, editors plan
+ * together with the owner, and viewers (anyone with the link to view) only look.
+ */
+export const ProjectRole = z.enum(["owner", "editor", "viewer"]);
+export type ProjectRole = z.infer<typeof ProjectRole>;
+
 export const Project = z.object({
   id: z.uuid(),
   name: z.string().min(1).max(200),
   plan: Plan,
+  /** Goes up with every change, to notice when someone else changed the project meanwhile. */
+  revision: z.number().int().positive(),
+  /** The role of whoever asked for the project. */
+  role: ProjectRole,
+  /** Name of the owner, when that is someone else. */
+  owner: z.string().optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -170,8 +183,28 @@ export type CreateProject = z.infer<typeof CreateProject>;
 export const UpdateProject = z.object({
   name: Project.shape.name.optional(),
   plan: Plan.optional(),
+  /** The revision the change is based on. If the project has moved on, the change is refused. */
+  revision: Project.shape.revision.optional(),
 });
 export type UpdateProject = z.infer<typeof UpdateProject>;
+
+/** Shortest password an account can have. */
+export const MIN_PASSWORD_LENGTH = 10;
+
+/** The two kinds of links a project can be shared by. */
+export const ShareRole = ProjectRole.exclude(["owner"]);
+export type ShareRole = z.infer<typeof ShareRole>;
+
+/** Who has access to a project besides its owner; only the owner sees this. */
+export const Sharing = z.object({
+  /** Secret part of each active link. */
+  links: z.partialRecord(ShareRole, z.string()),
+  members: z.array(z.object({ id: Id, name: z.string(), email: z.string() })),
+});
+export type Sharing = z.infer<typeof Sharing>;
+
+export const UpdateShareLink = z.object({ role: ShareRole, active: z.boolean() });
+export type UpdateShareLink = z.infer<typeof UpdateShareLink>;
 
 export const emptyPlan = (): Plan => ({ rooms: [], furniture: [] });
 
