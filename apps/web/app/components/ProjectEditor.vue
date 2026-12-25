@@ -424,6 +424,10 @@ const scaleBar = computed(() => {
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: "bar bar" "stage side";
   }
+  .touring {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "bar" "stage";
+  }
   .room-switch {
     display: none;
   }
