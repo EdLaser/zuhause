@@ -111,13 +111,38 @@ test("walk through a door and back", async ({ page, project }) => {
   await page.getByRole("button", { name: "Zu Wohnzimmer" }).click();
   const living = page.getByRole("application", { name: "Rundgang, Wohnzimmer" });
   await expect(living).toBeVisible();
-  // Only rooms behind a door are offered.
+  // Only rooms behind a door are offered as a way.
   await expect(page.getByRole("button", { name: "Zu Bad" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Zu Arbeitszimmer" })).toBeHidden();
   // One looks into the room, so the door is behind: the arrow key leads back out.
   await living.focus();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("application", { name: "Rundgang, Bad" })).toBeVisible();
+});
+
+test("the map leads to every room, also without a door", async ({ page, project }) => {
+  await page.request.patch(`${API}/projects/${project.id}`, { data: { plan: withDoor } });
+  await page.goto(`/projects/${project.id}?view=tour&room=bath`);
+  const map = page.getByRole("group", { name: "Karte" });
+  await expect(map.getByRole("button", { name: "Bad, hier bist du" })).toBeVisible();
+  await map.getByRole("button", { name: "Arbeitszimmer, hingehen" }).click();
+  await expect(page.getByRole("application", { name: "Rundgang, Arbeitszimmer" })).toBeVisible();
+  // The panel follows, and the missing door is pointed out.
+  await expect(
+    page.getByRole("heading", { name: "Arbeitszimmer", exact: true, level: 2 }),
+  ).toBeVisible();
+  await expect(page.getByText("Von hier führt noch keine Tür weiter")).toBeVisible();
+
+  // The room one stands in is selected, but the delete key does not remove it.
+  await page.keyboard.press("Delete");
+  await page.getByRole("button", { name: /^Wohnzimmer.*m²$/ }).click();
+  await expect(page.getByRole("application", { name: "Rundgang, Wohnzimmer" })).toBeVisible();
+  await expect(page.getByText("Von hier führt noch keine Tür weiter")).toBeHidden();
+  await expect(map.getByRole("button")).toHaveCount(3);
+
+  await map.getByRole("button", { name: "Arbeitszimmer, hingehen" }).press("Enter");
+  await page.getByRole("button", { name: "Tür einsetzen" }).click();
+  await expect(page.getByRole("application", { name: "Grundriss" })).toBeVisible();
 });
 
 test("with reduced motion one is there at once", async ({ page, project }) => {

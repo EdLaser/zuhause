@@ -250,7 +250,9 @@ watch(tool, async (t, before) => {
         {{ sqm(selectedRoom.outline) }} m² · {{ selectedRoom.outline.length }} Ecken
       </p>
       <div class="strip">
-        <Button @click="editor.fitRoom(selectedRoom.id)">Raum einpassen</Button>
+        <Button v-if="view !== 'tour'" @click="editor.fitRoom(selectedRoom.id)"
+          >Raum einpassen</Button
+        >
         <Button v-if="!readonly" @click="editor.deleteSelected()">Raum entfernen</Button>
       </div>
       <Field v-if="!readonly" label="Name">

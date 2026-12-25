@@ -19,7 +19,7 @@ import {
 } from "@zuhause/core";
 
 const editor = useEditor();
-const { plan, viewport, tool, selection, issues, scan } = editor;
+const { plan, viewport, tool, selection, issues, scan, view } = editor;
 const { underlay, measure } = scan;
 
 /** Rooms snap to 10 cm and 45°, furniture to 1 cm. Hold Alt to place freely. */
@@ -420,7 +420,10 @@ function onKeyDown(e: KeyboardEvent) {
     return (tool.value = "select");
   if (e.key === "Escape") return (selection.value = undefined);
   if (editor.readonly) return;
-  if (e.key === "Delete" || e.key === "Backspace") return editor.deleteSelected();
+  // On the tour the room one stands in is always selected; the key must not tear it down.
+  const touring = view.value === "tour" && selection.value?.kind === "room";
+  if (e.key === "Delete" || e.key === "Backspace")
+    return touring ? undefined : editor.deleteSelected();
   if (key === "r" && !mod) return editor.rotateSelected(e.shiftKey ? -90 : 90);
   if (key === "d" && !mod) return (tool.value = "room");
   if (key === "t" && !mod) return (tool.value = "opening");

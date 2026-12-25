@@ -230,6 +230,10 @@ A click on a door, the floor or a wall takes the way that fits, a click on a pie
 walking, the position follows the route in the draw loop, which stops on arrival. With reduced
 motion one is there at once. When the plan changes, one goes on from the nearest stop.
 
+The room one is in is the editor's selected room, so the panel, the room lists and the map
+(`TourMap.vue`) follow; selecting another room there goes to it, on foot when `tourRoute` finds a
+way and otherwise directly.
+
 ## UI components and design
 
 - Controls come from [akaza-ui](https://akaza-ui.com), a headless Vue library
