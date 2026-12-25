@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{
+const props = defineProps<{
   pieces: readonly (LibraryPiece & { id?: string; color?: string })[];
   /** Cell size in mm; pass the same value to several libraries so they share one scale. */
   scaleMm: number;
@@ -7,37 +7,64 @@ defineProps<{
   disabled?: boolean;
   /** Offer "Entfernen" under each cell (for the personal catalog). */
   removable?: boolean;
+  /** A piece that was just removed: its cell offers to take that back. */
+  removedId?: string;
 }>();
-const emit = defineEmits<{ pick: [piece: LibraryPiece]; remove: [id: string] }>();
+const emit = defineEmits<{ pick: [piece: LibraryPiece]; remove: [id: string]; restore: [] }>();
+
+const list = ref<HTMLElement>();
+// The pressed button is gone with the piece; the one that takes it back gets the focus.
+watch(
+  () => props.removedId,
+  async (id) => {
+    await nextTick();
+    if (id) list.value?.querySelector<HTMLElement>(".gone button")?.focus();
+  },
+);
 
 const cm = (mm: number) => String(mmToCm(mm)).replace(".", ",");
 </script>
 
 <template>
-  <ul class="library" :aria-label="label">
+  <ul ref="list" class="library" :aria-label="label">
     <li v-for="piece in pieces" :key="piece.id ?? piece.name">
-      <button
-        type="button"
-        class="cell"
-        :disabled="disabled"
-        :aria-label="`${piece.name}, ${cm(piece.dimensions.width)} × ${cm(piece.dimensions.depth)} × ${cm(piece.dimensions.height)} cm, ins Zimmer stellen`"
-        @click="emit('pick', piece)"
-      >
-        <PieceBlock :dimensions="piece.dimensions" :scale-mm="scaleMm" :color="piece.color" />
+      <div v-if="piece.id && piece.id === removedId" class="gone">
         <span class="name">{{ piece.name }}</span>
-        <span class="dims"
-          >{{ cm(piece.dimensions.width) }} × {{ cm(piece.dimensions.depth) }}</span
+        <span class="dims">Aus dem Katalog entfernt</span>
+        <button
+          type="button"
+          class="remove"
+          :aria-label="`${piece.name} zurück in den Katalog holen`"
+          @click="emit('restore')"
         >
-      </button>
-      <button
-        v-if="removable && piece.id"
-        type="button"
-        class="remove"
-        :aria-label="`${piece.name} aus dem Katalog entfernen`"
-        @click="emit('remove', piece.id)"
-      >
-        Entfernen
-      </button>
+          Rückgängig
+        </button>
+      </div>
+      <template v-else>
+        <button
+          type="button"
+          class="cell"
+          :data-id="piece.id"
+          :disabled="disabled"
+          :aria-label="`${piece.name}, ${cm(piece.dimensions.width)} × ${cm(piece.dimensions.depth)} × ${cm(piece.dimensions.height)} cm, ins Zimmer stellen`"
+          @click="emit('pick', piece)"
+        >
+          <PieceBlock :dimensions="piece.dimensions" :scale-mm="scaleMm" :color="piece.color" />
+          <span class="name">{{ piece.name }}</span>
+          <span class="dims"
+            >{{ cm(piece.dimensions.width) }} × {{ cm(piece.dimensions.depth) }}</span
+          >
+        </button>
+        <button
+          v-if="removable && piece.id"
+          type="button"
+          class="remove"
+          :aria-label="`${piece.name} aus dem Katalog entfernen`"
+          @click="emit('remove', piece.id)"
+        >
+          Entfernen
+        </button>
+      </template>
     </li>
   </ul>
 </template>
@@ -100,6 +127,17 @@ const cm = (mm: number) => String(mmToCm(mm)).replace(".", ",");
 .remove:hover {
   color: var(--ink);
   background: var(--ground);
+}
+.gone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.35rem 0 0 0.4rem;
+  background: var(--paper);
+}
+.gone .remove {
+  margin: auto 0 0 -0.4rem;
 }
 .name {
   font-size: 0.75rem;

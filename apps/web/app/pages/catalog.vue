@@ -1,22 +1,22 @@
 <script setup lang="ts">
-import type { CatalogItem } from "@zuhause/core";
 import type { ConfirmedImport } from "~/components/catalog/ImportPreview.vue";
 
 const catalog = useCatalog();
-const loadError = ref<string>();
-onMounted(async () => {
-  if (!(await catalog.load(true)))
-    loadError.value = "Der Katalog konnte nicht geladen werden. Läuft der Server?";
-});
-const notice = ref<string>();
+const loadFailed = ref(false);
+async function load() {
+  loadFailed.value = false;
+  loadFailed.value = !(await catalog.load(true));
+}
+onMounted(load);
+onBeforeUnmount(catalog.forgetRemoved);
 const managingPalettes = ref(false);
 
 // --- list ----------------------------------------------------------------------------------
 const query = ref("");
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase();
-  if (!q) return catalog.items.value;
-  return catalog.items.value.filter((i) =>
+  if (!q) return catalog.listed.value;
+  return catalog.listed.value.filter((i) =>
     [i.name, i.source.type === "shop" ? i.source.shop : "", categoryLabel(i.category)]
       .join(" ")
       .toLowerCase()
@@ -27,50 +27,40 @@ const { options: groupingOptions, model: groupingModel, groups } = useCatalogGro
 /** Every block on the page at one scale, so pieces compare by size. */
 const scaleMm = computed(() => libraryScale([...catalog.items.value, ...LIBRARY]));
 
-const cm = (mm: number) => formatCm(mmToCm(mm));
-const added = (iso: string) =>
-  new Date(iso).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" });
+/** Brings a piece into view and focuses it, also when the search was hiding it. */
+async function show(id: string) {
+  if (!filtered.value.some((i) => i.id === id)) query.value = "";
+  await nextTick();
+  const row = document.getElementById(`piece-${id}`);
+  row?.focus({ preventScroll: true });
+  row?.scrollIntoView({ block: "center" });
+}
 
 // --- adding ----------------------------------------------------------------------------------
+/** The piece added last, confirmed at the form it came from. */
+const added = ref<{ id: string; name: string; from: "shop" | "own" }>();
 async function saveImport(piece: ConfirmedImport) {
+  added.value = undefined;
   const { remember: _remember, ...item } = piece;
-  try {
-    await catalog.add(item);
-    notice.value = `„${item.name}“ ist jetzt im Katalog.`;
-  } catch {
-    notice.value = "Speichern hat nicht geklappt. Versuch es noch einmal.";
-  }
+  const { id, name } = await catalog.add(item);
+  added.value = { id, name, from: "shop" };
 }
 
 const ownFields = useTemplateRef("ownFields");
 /** Counts the pieces added by hand; the next one starts with empty fields. */
 const ownForm = ref(0);
-const formError = ref<string>();
+const { saving, error: formError, run } = useSaving();
 
 async function addManual() {
+  if (saving.value) return;
+  added.value = undefined;
   const piece = ownFields.value!.read();
   if (!piece) return;
-  formError.value = undefined;
-  try {
-    await catalog.add({ ...piece, source: { type: "manual" } });
-    notice.value = `„${piece.name}“ ist jetzt im Katalog.`;
+  await run(async () => {
+    const { id, name } = await catalog.add({ ...piece, source: { type: "manual" } });
     ownForm.value++;
-  } catch {
-    formError.value = "Speichern hat nicht geklappt. Versuch es noch einmal.";
-  }
-}
-
-// --- editing and removing --------------------------------------------------------------------
-const editing = ref<string>();
-const confirming = ref<string>();
-async function remove(item: CatalogItem) {
-  try {
-    await catalog.remove(item.id);
-    notice.value = `„${item.name}“ ist aus dem Katalog entfernt. Bereits geplante Möbel bleiben stehen.`;
-  } catch {
-    notice.value = "Entfernen hat nicht geklappt. Versuch es noch einmal.";
-  }
-  confirming.value = undefined;
+    added.value = { id, name, from: "own" };
+  });
 }
 
 useHead({ title: "Katalog · zuhause" });
@@ -94,7 +84,11 @@ useHead({ title: "Katalog · zuhause" });
             <CatalogShopImport
               action-label="In den Katalog"
               :ask-remember="false"
-              @confirm="saveImport"
+              :save="saveImport"
+            />
+            <CatalogAddedNote
+              :name="added?.from === 'shop' ? added.name : undefined"
+              @show="show(added!.id)"
             />
           </section>
 
@@ -112,7 +106,13 @@ useHead({ title: "Katalog · zuhause" });
               name-placeholder="z. B. Omas Kommode"
             />
             <p v-if="formError" class="error" role="alert">{{ formError }}</p>
-            <Button type="submit" class="ink">In den Katalog</Button>
+            <Button type="submit" class="ink">{{
+              saving ? "Speichert …" : "In den Katalog"
+            }}</Button>
+            <CatalogAddedNote
+              :name="added?.from === 'own' ? added.name : undefined"
+              @show="show(added!.id)"
+            />
           </form>
 
           <section class="add-block" aria-labelledby="palettes-title">
@@ -126,7 +126,10 @@ useHead({ title: "Katalog · zuhause" });
         <section class="list" aria-labelledby="list-title">
           <div class="list-head">
             <h2 id="list-title" class="sec-title">
-              Möbel <span class="count">{{ catalog.items.value.length }}</span>
+              Möbel
+              <span v-if="catalog.loaded.value" class="count">{{
+                catalog.items.value.length
+              }}</span>
             </h2>
             <ToggleGroup
               v-model="groupingModel"
@@ -144,77 +147,33 @@ useHead({ title: "Katalog · zuhause" });
             placeholder="Suchen nach Name, Shop oder Kategorie"
             aria-label="Katalog durchsuchen"
           />
-          <p v-if="notice" class="notice" role="status">{{ notice }}</p>
-          <p v-if="loadError" class="error" role="alert">{{ loadError }}</p>
-
-          <p v-if="!catalog.items.value.length && !loadError" class="empty">
-            Noch nichts im Katalog. Hol links ein Möbel per Link aus dem Shop oder trag eigene Maße
-            ein.
+          <div v-if="loadFailed" class="error" role="alert">
+            <p>Dein Katalog konnte nicht geladen werden. Prüf deine Internetverbindung.</p>
+            <Button @click="load">Noch einmal laden</Button>
+          </div>
+          <p v-else-if="!catalog.loaded.value" class="empty" role="status">
+            Dein Katalog wird geladen …
+          </p>
+          <p v-else-if="!catalog.listed.value.length" class="empty">
+            Noch nichts im Katalog. Hol ein Möbel per Link aus dem Shop oder trag eigene Maße ein.
           </p>
           <p v-else-if="!filtered.length" class="empty">Nichts gefunden für „{{ query }}“.</p>
 
           <section v-for="group in groups" :key="group.name" class="group" :aria-label="group.name">
-            <h3>{{ group.name }} <span class="count">{{ group.items.length }}</span></h3>
+            <h3>
+              {{ group.name }}
+              <span class="count">{{
+                group.items.filter((i) => !catalog.isRemoved(i.id)).length
+              }}</span>
+            </h3>
             <ul class="items">
-              <li v-for="item in group.items" :key="item.id" class="item">
-                <div class="row">
-                  <span class="thumb"
-                    ><PieceBlock
-                      :dimensions="item.dimensions"
-                      :scale-mm="scaleMm"
-                      :color="item.color"
-                  /></span>
-                  <span v-if="item.image" class="photo"
-                    ><img :src="item.image" alt="" referrerpolicy="no-referrer" loading="lazy"
-                  /></span>
-                  <span class="info">
-                    <strong>{{ item.name }}</strong>
-                    <span class="dims-text num"
-                      >{{ cm(item.dimensions.width) }} × {{ cm(item.dimensions.depth) }} ×
-                      {{ cm(item.dimensions.height) }} cm</span
-                    >
-                    <span class="meta">
-                      {{ categoryLabel(item.category) }} ·
-                      <a
-                        v-if="item.source.type === 'shop'"
-                        :href="item.source.url"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        >{{ item.source.shop }}</a
-                      ><template v-else>Eigene Maße</template> · {{ added(item.createdAt) }}
-                    </span>
-                  </span>
-                  <span class="actions">
-                    <template v-if="confirming === item.id">
-                      <Button class="ink" @click="remove(item)">Ja, entfernen</Button>
-                      <Button @click="confirming = undefined">Behalten</Button>
-                    </template>
-                    <template v-else>
-                      <Button
-                        :aria-expanded="editing === item.id"
-                        @click="
-                          editing === item.id
-                            ? (editing = undefined)
-                            : ((editing = item.id), (confirming = undefined))
-                        "
-                        >Bearbeiten</Button
-                      >
-                      <Button
-                        :aria-label="`${item.name} entfernen`"
-                        @click="((confirming = item.id), (editing = undefined))"
-                        >Entfernen</Button
-                      >
-                    </template>
-                  </span>
-                </div>
-
-                <CatalogEditForm
-                  v-if="editing === item.id"
-                  :item="item"
-                  @saved="editing = undefined"
-                  @cancel="editing = undefined"
-                />
-              </li>
+              <CatalogRow
+                v-for="item in group.items"
+                :key="item.id"
+                :item="item"
+                :scale-mm="scaleMm"
+                :show="show"
+              />
             </ul>
           </section>
         </section>
@@ -303,15 +262,15 @@ h1 {
 .search {
   max-width: 28rem;
 }
-.notice,
 .error {
   margin: 0;
   padding: 0.5rem 0.6rem;
   font-size: 0.9375rem;
+  font-weight: 500;
   border: 2px solid var(--ink);
 }
-.error {
-  font-weight: 500;
+.error p {
+  margin: 0 0 0.6rem;
 }
 .empty {
   margin: 0;
@@ -330,54 +289,6 @@ h1 {
   padding: 0;
   list-style: none;
 }
-.item {
-  border-bottom: 1px solid var(--rule);
-}
-.row {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.6rem 0;
-}
-.thumb,
-.photo {
-  flex: 0 0 5rem;
-  width: 5rem;
-  height: 5rem;
-  border: var(--rule-thin);
-  background: var(--paper);
-}
-.photo img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
-.info {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-}
-.info strong {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.dims-text {
-  font-size: 0.9375rem;
-}
-.meta {
-  font-size: 0.875rem;
-  color: var(--ink-soft);
-}
-.actions {
-  display: flex;
-  flex: none;
-}
-.actions :deep(.akaza-button + .akaza-button) {
-  border-left: 0;
-}
 @media (max-width: 900px) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
@@ -390,18 +301,6 @@ h1 {
 @media (max-width: 560px) {
   h1 {
     font-size: 2.25rem;
-  }
-  .row {
-    flex-wrap: wrap;
-  }
-  .photo {
-    display: none;
-  }
-  .actions {
-    flex-basis: 100%;
-  }
-  .actions :deep(.akaza-button) {
-    flex: 1;
   }
 }
 </style>

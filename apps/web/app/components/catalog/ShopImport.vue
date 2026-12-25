@@ -6,11 +6,16 @@ import type { ConfirmedImport } from "./ImportPreview.vue";
  * Import from a shop link: fetch the product page through the API, then confirm and correct
  * the result in a preview before it is used.
  */
-withDefaults(defineProps<{ disabled?: boolean; actionLabel?: string; askRemember?: boolean }>(), {
-  actionLabel: "Ins Zimmer stellen",
-  askRemember: true,
-});
-const emit = defineEmits<{ confirm: [piece: ConfirmedImport] }>();
+const props = withDefaults(
+  defineProps<{
+    disabled?: boolean;
+    actionLabel?: string;
+    askRemember?: boolean;
+    /** Uses the confirmed piece. If it fails, the preview stays, with everything typed in it. */
+    save: (piece: ConfirmedImport) => unknown;
+  }>(),
+  { actionLabel: "Ins Zimmer stellen", askRemember: true },
+);
 
 const api = useApi();
 const catalog = useCatalog();
@@ -29,11 +34,15 @@ const ERRORS: Record<string, string> = {
     "Der Shop hat die Seite nicht ausgeliefert. Vielleicht gibt es das Produkt nicht mehr.",
 };
 
+const root = ref<HTMLElement>();
+
 async function fetchProduct() {
+  if (loading.value) return;
   error.value = undefined;
-  const link = url.value.trim();
+  const typed = url.value.trim();
+  const link = /^[a-z]+:/i.test(typed) ? typed : `https://${typed}`;
   if (!/^https?:\/\/\S+\.\S+/i.test(link))
-    return (error.value = "Das ist kein gültiger Link. Er beginnt mit https://");
+    return (error.value = "Das ist kein gültiger Link. Kopier ihn aus der Adresszeile des Shops.");
   loading.value = true;
   product.value = undefined;
   try {
@@ -46,31 +55,34 @@ async function fetchProduct() {
   } finally {
     loading.value = false;
   }
+  await nextTick();
+  root.value?.querySelector<HTMLElement>(".preview")?.focus();
 }
 
-function confirm(piece: ConfirmedImport) {
-  emit("confirm", piece);
+const { saving, error: saveError, run } = useSaving();
+async function confirm(piece: ConfirmedImport) {
+  if (!(await run(() => props.save(piece)))) return;
   product.value = undefined;
   url.value = "";
 }
 </script>
 
 <template>
-  <div class="shop-import">
+  <div ref="root" class="shop-import">
     <form class="fetch" novalidate @submit.prevent="fetchProduct">
       <Field label="Link zur Produktseite" class="grow">
         <Input
           v-model="url"
-          type="url"
           inputmode="url"
+          autocapitalize="off"
+          spellcheck="false"
           placeholder="https://…"
           :disabled="disabled"
         />
       </Field>
-      <Button type="submit" :disabled="disabled || loading">{{
-        loading ? "Holt …" : "Daten holen"
-      }}</Button>
+      <Button type="submit" :disabled="disabled">{{ loading ? "Holt …" : "Daten holen" }}</Button>
     </form>
+    <p class="sr-only" role="status">{{ loading ? "Die Produktseite wird gelesen." : "" }}</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <CatalogImportPreview
       v-if="product"
@@ -83,6 +95,8 @@ function confirm(piece: ConfirmedImport) {
           (i) => i.source.type === 'shop' && i.source.url === product!.source.url,
         )
       "
+      :saving="saving"
+      :save-error="saveError"
       @place="confirm"
       @discard="product = undefined"
     />

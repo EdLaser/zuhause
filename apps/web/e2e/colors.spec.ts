@@ -47,7 +47,7 @@ test("own palette, a colour in the catalog and another one in the room", async (
   await expect(dialog).toBeHidden();
 
   // Give the catalog piece a colour from it.
-  await page.getByRole("button", { name: "Bearbeiten" }).click();
+  await page.getByRole("button", { name: "Sofa Lund bearbeiten" }).click();
   const edit = page.getByRole("form", { name: "Sofa Lund bearbeiten" });
   await edit.getByRole("button", { name: /^Farbe/ }).click();
   await edit
