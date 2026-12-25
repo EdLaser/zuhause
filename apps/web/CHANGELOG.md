@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/EdLaser/zuhause/compare/web-v0.4.0...web-v0.5.0) (2026-12-25)
+
+
+### Features
+
+* add own colours for furniture and colour palettes ([#32](https://github.com/EdLaser/zuhause/issues/32)) ([81559d1](https://github.com/EdLaser/zuhause/commit/81559d1a06d2e3522b7d11e22d9a573bf12c0216fe751aa10bb08f6c841acdf5))
+* **web:** change a room's size after drawing it ([#33](https://github.com/EdLaser/zuhause/issues/33)) ([120a1ba](https://github.com/EdLaser/zuhause/commit/120a1baa1fe9c79121aaa96ed8924e51219ef449c02402e3cca917bde566b6b0))
+* **web:** set the ceiling height on the 2D plan too ([#31](https://github.com/EdLaser/zuhause/issues/31)) ([51eb07a](https://github.com/EdLaser/zuhause/commit/51eb07ae782ea7e738c312937f676cfc3e72fed16edba48e1372aa83dfb253d2))
+* **web:** set the person's height and walk smoothly between rooms ([#38](https://github.com/EdLaser/zuhause/issues/38)) ([d2857d8](https://github.com/EdLaser/zuhause/commit/d2857d85446b0847b67384984c880cfb52c8968a5aefe571edcda9340c52236a))
+* **web:** show all measurements on the plan and in 3D ([#34](https://github.com/EdLaser/zuhause/issues/34)) ([93d1694](https://github.com/EdLaser/zuhause/commit/93d16946022949d0e243e756992e3c1145e10de7cdfe70dc86036d181a919e0a))
+* **web:** zoom with two fingers on phones ([#39](https://github.com/EdLaser/zuhause/issues/39)) ([588ed03](https://github.com/EdLaser/zuhause/commit/588ed03dba9195349c3bd8bbacd0338e66890aba3ea08078497ac4b7513c18d3))
+
 ## [0.4.0](https://github.com/EdLaser/zuhause/compare/web-v0.3.0...web-v0.4.0) (2026-12-25)
 
 

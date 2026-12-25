@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/EdLaser/zuhause/compare/api-v0.3.0...api-v0.4.0) (2026-12-25)
+
+
+### Features
+
+* add own colours for furniture and colour palettes ([#32](https://github.com/EdLaser/zuhause/issues/32)) ([81559d1](https://github.com/EdLaser/zuhause/commit/81559d1a06d2e3522b7d11e22d9a573bf12c0216fe751aa10bb08f6c841acdf5))
+
 ## [0.3.0](https://github.com/EdLaser/zuhause/compare/api-v0.2.0...api-v0.3.0) (2026-12-25)
 
 
