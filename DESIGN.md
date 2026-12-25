@@ -223,7 +223,7 @@ The editor is a full-height grid: a 64px toolbar on a 3px ink rule, the canvas f
 - **Spacing rhythm:** 4px inside field stacks, 8px between grouped controls, 12px between items in a section, 24px horizontal section padding (20px top, 24px bottom). Sections are divided by 1px ink rules.
 - **Canvas overlays:** scale bar bottom-left, zoom group bottom-right, drawing hint top-left, all 24px from the edges. Fitting the plan keeps them clear (insets 56 top, 32 sides, 76 bottom).
 - **Breakpoint 1130px:** the toolbar stays one row with shorter labels and tighter cells, the inspector takes at most 45% of the width, and the zoom group moves to the top, next to the view switch.
-- **Breakpoint 760px:** the layout stacks as toolbar, room switcher, canvas, then the inspector at 42% of the height. The edge between canvas and inspector is a handle (a 3px ink rule with a short 3px line below): dragged it stops at the name only, 42% or 72%, tapped it switches between the last two. On the phone the inspector leads with name (and a room's size), verdict and actions; a room has its lengths and name first and "Raum entfernen" last. Actions and wall lengths have 44px targets, the block drawing is hidden and the fit insets shrink to 78 top (the top wall's grip stays free), 12 sides, 36 bottom. After an undo "Wiederholen" appears next to "Maße". Lying on its side (under 500px high), a phone keeps canvas and inspector next to each other.
+- **Phones (up to 760px wide, or under 500px high with a touch screen):** the plan is the screen. One 52px row on top holds the brand, the name with the save state below it, Rückgängig and Teilen; everything else is in the bar at the thumb (see Phone bar). Controls have 44px targets, the block drawing is hidden and the fit insets are 88 top (views, zoom and the top wall's length stay free), 12 sides, 36 bottom. After an undo "Wiederholen" appears above the bar. While a wall's length is typed and the keyboard is open, only the room (24px clear all round) and its lengths fill what the keyboard leaves; afterwards the plan stands where it was. Below 350px the zoom group takes two rows.
 
 ## Elevation & Depth
 
@@ -263,7 +263,18 @@ Ruled paper cells, not pills.
 
 ### Tool Segments
 
-The toolbar's ToggleGroup: Auswählen, Raum zeichnen, Tür/Fenster, Möbel. Full-height cells of the bar itself, divided by 1px ink rules with no frame; the pressed tool (`aria-pressed="true"`) fills its whole cell in Dessau Yellow. Rückgängig and Wiederholen continue the same cells. On phones the tools and Rückgängig form a second row of equal 44px cells under a 1px rule, with the room tool shortened to Raum.
+The toolbar's ToggleGroup: Auswählen, Raum zeichnen, Tür/Fenster, Möbel. Full-height cells of the bar itself, divided by 1px ink rules with no frame; the pressed tool (`aria-pressed="true"`) fills its whole cell in Dessau Yellow. Rückgängig and Wiederholen continue the same cells. Phones have no tools in the toolbar: the phone bar takes their place.
+
+### Phone bar
+
+A ruled bar along the bottom edge under a 3px ink rule. It changes with what is selected, never with where one is in the app.
+
+- **Nothing selected:** four equal cells, each a word with a small fact below: Räume (total area), Möbel (count, or how many do not fit), Türen (Stil in 3D), Maße (Aus / Alle an). Räume and Möbel open a list that covers the plan, with its title and "Schließen"; picking something in it leads back to the plan.
+- **Something selected:** a line with name, size and "Passt", closed with "Fertig", above one row of actions. A piece: Drehen, Größe, Farbe, Mehr. A room: Größe, Möbel, Name, Entfernen. A door: Größe, Anschlag, Seite, Entfernen. In 3D rooms and pieces also have Stil. A misfit turns the line into the ink verdict block with the reason and the way out.
+- **Open part:** an action opens only its own few controls right above the bar (180ms rise, none with reduced motion), its cell turns Dessau Yellow, and the plan moves just far enough to keep the selection in sight. Choices to compare lie in one row that scrolls sideways. The scale bar gives way.
+- **Finger on the plan:** a tap selects, a swipe moves the plan. Only the selected piece or door, or a wall at its grip, follows the finger. Tapping a wall's length opens its field, focused.
+- **On its side:** name and actions share one row, and whatever opens stands beside the plan (20rem).
+- **Template:** its panel keeps one height for all steps, so the template stays where it is while measuring.
 
 ### Inputs and Number Fields
 
@@ -295,7 +306,7 @@ A ruled cell with a swatch, the hex code and "Ändern"; it unfolds the person's 
 
 ### Room Plane (on the plan)
 
-A flat fill from the plane sequence (Dessau Yellow, Bauhaus Blue, Plan Red, Concrete Grey, Paper), assigned in drawing order. Inner walls are 1.5px ink lines (3.5px when selected) and the apartment's outer walls 6px, all drawn above the furniture. The room's name and area are placed at the first spot clear of furniture and wall labels, or left out. The selected room shows its wall lengths just inside each wall. Each of its walls has a 10px paper grip with an ink frame, in the middle of its longest stretch without a door or window, and can be dragged; a mouse can take the wall anywhere, a finger only at the grip, so moving the plan never moves a wall; the wall whose length is being typed in the inspector carries a yellow line.
+A flat fill from the plane sequence (Dessau Yellow, Bauhaus Blue, Plan Red, Concrete Grey, Paper), assigned in drawing order. A room keeps its colour when an earlier one is removed; the next new room takes the colour used least. Inner walls are 1.5px ink lines (3.5px when selected) and the apartment's outer walls 6px, all drawn above the furniture. The room's name and area are placed at the first spot clear of furniture and wall labels, or left out. The selected room shows its wall lengths just inside each wall, or in front of it where furniture leaves no space; without space there either, the length is left out. Each of its walls has a 10px paper grip with an ink frame, in the middle of its longest stretch without a door or window, and can be dragged; a mouse can take the wall anywhere, a finger only at the grip, so moving the plan never moves a wall; the wall whose length is being typed in the inspector carries a yellow line, and an ink two-headed arrow lies across the wall that will move. Where the room is no rectangle the grips grow to 18px and carry the numbers the inspector uses ("Wand 1"). When a dragged wall can go no further, the inspector says why, as it does for typed lengths. After a room is removed the inspector opens with what stays in the plan and "Raum zurückholen".
 
 While drawing, "Ecke zurück | Abbrechen | Raum schließen" form one ruled strip below the hint, on phones along the bottom of the plan, which fills the screen meanwhile; closing is the primary action. A finger closes the room within 24px of the first corner, a mouse within 12px. On touch screens hints name no keys.
 
@@ -307,7 +318,7 @@ The tool "Tür, Fenster" raises a grid of common sizes; the chosen size turns in
 
 ### Measurements (on the plan and in 3D)
 
-"Maße", a ruled button next to the zoom group (bottom-right alone on phones), writes every wall length and every piece's size at once; pressed it turns ink. It is off by default, a view setting and not part of the plan. The room tour doesn't have it.
+"Maße", a ruled button next to the zoom group (a cell of the phone bar on phones), writes every wall length and every piece's size at once; pressed it turns ink. It is off by default, a view setting and not part of the plan. The room tour doesn't have it.
 
 - **Walls:** set just inside the room in the plane's ink. Where furniture stands in the way, along the outside of the apartment in ink.
 - **Furniture:** on the piece's own top face, running along its width: "220 × 95 × 85 cm", in two lines or without the height where space is short. Pieces too small for that carry it beside them, in the plane's ink.
@@ -337,7 +348,7 @@ A 64px paper bar on a 3px ink rule. It holds, in order:
 - the history pair (Rückgängig / Wiederholen);
 - the save state in Soft Ink, at the right.
 
-On phones the bar wraps into two rows and keeps Rückgängig and the save state.
+On phones the bar is one row: brand, name with the save state below, Rückgängig, Teilen.
 
 ### Furniture Library
 
@@ -456,7 +467,7 @@ The same drawing from inside, at eye level: ink edges, closed rooms with a plain
 - **Map:** the rooms in their plane colours on paper with a 1px ink frame, bottom-left. One's own position is an ink dot with a paper rim and a translucent ink wedge for the view; the current room has the 3px outline. Every room is a button.
 - **No door:** a room without a way out says so in a small ruled note below its name, with "Tür einsetzen" and "Ausblenden".
 - **Ways out of view:** the same signs at the left or right edge with an ink wedge pointing where to turn.
-- **Phone:** the rooms fill the screen below the room switcher; the inspector only comes up for a chosen piece.
+- **Phone:** the rooms fill the screen without the phone bar; it only comes up for a chosen piece.
 
 ### Slider
 

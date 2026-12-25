@@ -5,6 +5,25 @@ import type { PlanView } from "~/composables/usePlanEditor";
 const props = defineProps<{ project: Project; shareToken?: string }>();
 const editor = usePlanEditor(props.project, props.shareToken);
 provide(PlanEditorKey, editor);
+const touch = useTouch();
+const phoneEditor = usePhoneEditor(editor);
+provide(PhoneEditorKey, phoneEditor);
+const { phone, part, covers } = phoneEditor;
+/** What the keyboard leaves of the screen while something in the panel is typed. */
+const inField = ref(false);
+const TYPED = "input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file])";
+const onFocus = (e: FocusEvent) =>
+  (inField.value = e.type === "focusin" && (e.target as Element).matches(TYPED));
+const typing = computed(() =>
+  phone.value ? inField.value : editor.markedWall.value !== undefined,
+);
+const strip = useKeyboardStrip(editor, typing);
+
+/** A length tapped on the plan opens its field. */
+function measureWall(edge: number) {
+  part.value = "size";
+  editor.askedWall.value = edge;
+}
 const { plan, selection, selectedFurniture, viewport, tool, view, showMeasurements, canRedo } =
   editor;
 
@@ -26,27 +45,10 @@ const scene = ref<{
   zoomBy: (factor: number) => void;
 }>();
 const tour = ref<{ zoomBy: (factor: number) => void; resetView: () => void }>();
-/** Height of the panel on phones, set by its handle. */
-const panelHeight = ref("42%");
-
 const zoomBy = (factor: number) =>
   ({ "2d": editor, "3d": scene.value, tour: tour.value })[view.value]?.zoomBy(factor);
 const fit = () =>
   ({ "2d": editor.fitView, "3d": scene.value?.fit, tour: tour.value?.resetView })[view.value]?.();
-
-// The selected room's button stays in view, also when the room was chosen on the plan.
-const roomSwitch = ref<HTMLElement>();
-function showSelectedRoom() {
-  roomSwitch.value
-    ?.querySelector("[aria-pressed='true']")
-    ?.scrollIntoView({ block: "nearest", inline: "center" });
-}
-watch(() => editor.selectedRoom.value?.id, showSelectedRoom, { flush: "post" });
-// The names get wider once their typeface has loaded.
-onMounted(async () => {
-  await document.fonts.ready;
-  showSelectedRoom();
-});
 
 // Deep links: ?piece=<id> or ?room=<id> select on load, ?view=3d or ?view=tour open those views.
 const route = useRoute();
@@ -78,25 +80,22 @@ const scaleBar = computed(() => {
 <template>
   <div
     class="editor"
-    :style="{ '--panel': panelHeight }"
-    :class="{ touring: view === 'tour' && !selectedFurniture, drawing: tool === 'room' }"
+    :class="{
+      drawing: tool === 'room',
+      typing: strip,
+      phone,
+      open: phone && part,
+      covered: phone && covers,
+      styling: phone && part === 'look',
+      scanning: phone && part === 'scan',
+    }"
+    :style="strip && { '--strip-top': `${strip.top}px`, '--strip-height': `${strip.height}px` }"
   >
     <EditorToolbar class="bar" />
-    <nav v-if="plan.rooms.length" ref="roomSwitch" class="room-switch" aria-label="Räume">
-      <button
-        v-for="(room, index) in plan.rooms"
-        :key="room.id"
-        type="button"
-        :aria-pressed="selection?.kind === 'room' && selection.id === room.id"
-        @click="editor.fitRoom(room.id)"
-      >
-        <i :style="{ background: roomPlane(index).fill }" />{{ room.name }}
-      </button>
-    </nav>
     <main class="stage">
       <!-- The plan stays mounted under the 3D view: it keeps its zoom and the shortcuts. -->
       <div class="plan-layer" :class="{ covered: view !== '2d' }">
-        <EditorPlanCanvas />
+        <EditorPlanCanvas @measure="measureWall" />
       </div>
       <LazyEditorPlanScene v-if="view === '3d'" ref="scene" />
       <LazyEditorTourScene v-else-if="view === 'tour'" ref="tour" />
@@ -133,8 +132,9 @@ const scaleBar = computed(() => {
       >
         <h2 class="display">Zeichne deinen ersten Raum.</h2>
         <p>
-          Klick die Ecken nacheinander ab. Wände rasten im 10-cm-Raster und in 45°-Schritten ein.
-          Hast du einen Grundriss als Foto, Scan oder PDF, lade ihn als Vorlage hoch.
+          {{ touch ? "Tipp" : "Klick" }} die Ecken nacheinander ab. Wände rasten im 10-cm-Raster und
+          in 45°-Schritten ein. Hast du einen Grundriss als Foto, Scan oder PDF, lade ihn als
+          Vorlage hoch.
         </p>
         <div class="start-actions">
           <Button class="primary" @click="tool = 'room'">Raum zeichnen</Button>
@@ -156,13 +156,13 @@ const scaleBar = computed(() => {
       </div>
       <div class="corner">
         <Button
-          v-if="canRedo && !editor.readonly && view === '2d' && tool !== 'room'"
+          v-if="phone && canRedo && !editor.readonly && view === '2d' && tool !== 'room'"
           class="redo"
           @click="editor.redo()"
           >Wiederholen</Button
         >
         <Button
-          v-if="plan.rooms.length && view !== 'tour'"
+          v-if="plan.rooms.length && view !== 'tour' && !phone"
           class="measurements"
           :class="{ ink: showMeasurements }"
           :aria-pressed="showMeasurements"
@@ -177,12 +177,12 @@ const scaleBar = computed(() => {
         </div>
       </div>
     </main>
-    <EditorPanelHandle
-      v-if="tool !== 'room' && (view !== 'tour' || selectedFurniture)"
-      v-model="panelHeight"
-      class="handle"
+    <EditorSidebar class="side" @focusin="onFocus" @focusout="onFocus" />
+    <EditorPhoneBar
+      v-if="phone && tool !== 'room' && part !== 'scan' && (view !== 'tour' || selectedFurniture)"
+      v-show="!strip"
+      class="phone-bar"
     />
-    <EditorSidebar class="side" />
   </div>
 </template>
 
@@ -199,16 +199,6 @@ const scaleBar = computed(() => {
 }
 .side {
   grid-area: side;
-}
-.handle {
-  grid-area: handle;
-}
-/* Only phones offer it here, once there is something to redo: their toolbar has no space. */
-.redo {
-  display: none;
-}
-.room-switch {
-  display: none;
 }
 .stage {
   grid-area: stage;
@@ -362,86 +352,130 @@ const scaleBar = computed(() => {
     display: none;
   }
 }
-@media (max-width: 760px) {
-  .editor {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto var(--panel);
-    grid-template-areas: "bar" "rooms" "stage" "handle" "side";
-  }
-  /* On the tour the rooms fill the screen; the panel comes up for a chosen piece. Drawing needs
-     the space just as much. */
-  .touring,
-  .drawing {
-    grid-template-rows: auto auto minmax(0, 1fr);
-    grid-template-areas: "bar" "rooms" "stage";
-  }
-  .touring .side,
-  .drawing .side {
-    display: none;
-  }
-  .side {
-    border-left: 0;
-  }
-  .room-switch {
-    grid-area: rooms;
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    border-bottom: var(--rule-thin);
-    background: var(--paper);
-  }
-  .room-switch button {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex: 0 0 auto;
-    scroll-snap-align: start;
-    min-height: 2.75rem;
-    padding: 0 1rem;
-    font: inherit;
-    font-size: 0.9375rem;
-    background: none;
-    border: 0;
-    border-right: var(--rule-thin);
-  }
-  .room-switch button[aria-pressed="true"] {
-    background: var(--yellow);
-  }
-  .room-switch i {
-    width: 0.75rem;
-    height: 0.75rem;
-    border: 1px solid var(--ink);
-  }
-  .redo {
-    display: block;
-    position: absolute;
-    right: 5.25rem;
-    bottom: 0.75rem;
-    padding: 0 0.6rem;
-    font-size: 0.875rem;
-  }
-  /* With the panel pulled up only a strip of the plan is left. */
-  .editor:has(.handle[aria-expanded="true"]) :is(.scale, .measurements, .redo) {
-    display: none;
+/* A length typed with the keyboard open: only the room and its lengths in what is left. */
+.editor.typing {
+  position: fixed;
+  top: var(--strip-top);
+  right: 0;
+  left: 0;
+  height: var(--strip-height);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "stage side";
+}
+.typing :is(.bar, .corner, .view-switch, .scale) {
+  display: none;
+}
+
+/* Phones: the plan has the screen. The bar at the thumb opens either a few controls, right above
+   it, or a list that covers the plan. */
+.editor.phone {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "bar" "stage" "side" "thumb";
+}
+.phone-bar {
+  grid-area: thumb;
+}
+.phone .side {
+  display: none;
+  max-height: min(50dvh, 22rem);
+  border-top: var(--rule-heavy);
+  border-left: 0;
+  animation: rise 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.phone.open .side {
+  display: flex;
+}
+/* The open part leaves the plan little height; the bar would lie across the rooms. */
+.phone.open .scale {
+  display: none;
+}
+/* What a style does shows in the rooms above. */
+.phone.styling .side {
+  max-height: min(40dvh, 14rem);
+}
+/* One height for all steps of a scan: the template stays where it is while measuring. */
+.phone.scanning .side {
+  height: min(45dvh, 15rem);
+}
+.phone.covered .side {
+  height: auto;
+  z-index: 2;
+  grid-area: stage;
+  max-height: none;
+  border-top: 0;
+}
+.phone.open:not(.covered) .phone-bar {
+  border-top-width: 1px;
+}
+@keyframes rise {
+  from {
+    translate: 0 1.5rem;
+    opacity: 0;
   }
 }
-/* A small phone on its side: plan and panel next to each other, as on larger screens. */
-@media (max-width: 760px) and (max-height: 500px) and (orientation: landscape) {
-  .editor {
-    grid-template-columns: minmax(0, 1fr) 45%;
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: "bar bar" "stage side";
+@media (prefers-reduced-motion: reduce) {
+  .phone .side {
+    animation: none;
   }
-  .touring,
-  .drawing {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "bar" "stage";
+}
+.redo {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+}
+.phone .zoom :deep(.akaza-button),
+.phone .view-switch :deep(.akaza-toggle-group-item),
+.phone .redo {
+  min-height: 2.75rem;
+}
+.phone .zoom :deep(.akaza-button) {
+  min-width: 2.75rem;
+}
+.phone.typing {
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: "stage" "side";
+}
+.phone.typing .side {
+  max-height: calc(0.6 * var(--strip-height));
+}
+.phone.typing.covered .side {
+  grid-area: 1 / 1 / -1 / -1;
+  max-height: none;
+}
+/* The smallest screens: the zoom group needs two rows beside the views. */
+@media (max-width: 350px) {
+  .phone .zoom {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
-  .room-switch {
-    display: none;
+  .phone .zoom :deep(.akaza-button:last-child) {
+    grid-area: 1 / 1 / 2 / -1;
+    margin-bottom: -1px;
+    border-left: var(--rule-thin);
   }
-  .side {
+}
+/* On its side a phone has no height to spare: whatever opens stands next to the plan. */
+@media (min-width: 600px) {
+  .phone.open {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "bar bar" "stage side" "thumb thumb";
+  }
+  .phone.open .side,
+  .phone.typing.open .side {
+    grid-area: side;
+    height: auto;
+    max-height: none;
+    border-top: 0;
     border-left: var(--rule-heavy);
+  }
+  .phone.open:not(.covered) .phone-bar {
+    border-top-width: 3px;
+  }
+  .phone.typing.open {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "stage side";
   }
 }
 </style>

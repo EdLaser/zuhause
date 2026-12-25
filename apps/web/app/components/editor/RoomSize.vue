@@ -1,16 +1,10 @@
 <script setup lang="ts">
-import {
-  rectangleSides,
-  roomEdge,
-  sharesWalls,
-  type ResizeRefusal,
-  type Room,
-} from "@zuhause/core";
+import { rectangleSides, roomEdge, sharesWalls, type Room } from "@zuhause/core";
 
 /** Size of the selected room: width and depth, or every wall's length where it is no rectangle. */
 const props = defineProps<{ room: Room }>();
 const editor = useEditor();
-const { plan, view, markedWall, moveNeighbours } = editor;
+const { plan, view, markedWall, moveNeighbours, wallRefusal } = editor;
 
 const fields = computed(() => {
   const sides = rectangleSides(props.room.outline);
@@ -28,40 +22,44 @@ const fields = computed(() => {
 });
 const shared = computed(() => sharesWalls(plan.value, props.room));
 
-const note = ref<string>();
-watch(plan, () => (note.value = undefined));
-
-const NOTES: Record<ResizeRefusal, string> = {
-  shape: "Das geht nicht: Eine Wand dieses Raums oder eines Nachbarraums würde zu kurz.",
-  opening: "Das geht nicht: Eine Tür oder ein Fenster hätte in der Wand keinen Platz mehr.",
-};
-function resize(edge: number, cm: number) {
-  const refused = editor.resizeWall(props.room.id, edge, cmToMm(cm));
-  note.value = refused && NOTES[refused];
-}
+// A length tapped on the plan is typed here. A rectangle has one field for both opposite walls.
+const root = ref<HTMLElement>();
+watch(
+  () => editor.askedWall.value,
+  async (asked) => {
+    if (asked === undefined) return;
+    editor.askedWall.value = undefined;
+    // The panel may only just be opening.
+    await nextTick();
+    const exact = fields.value.findIndex((f) => f.edge === asked);
+    const index = exact < 0 ? fields.value.findIndex((f) => f.edge === asked - 2) : exact;
+    const input = root.value?.querySelectorAll("input")[index];
+    input?.focus();
+    input?.select();
+  },
+  { immediate: true },
+);
 function unmark(edge: number) {
   if (markedWall.value === edge) markedWall.value = undefined;
 }
 </script>
 
 <template>
-  <div class="fields">
+  <div ref="root" class="fields">
     <EditorWallLengthField
       v-for="field in fields"
       :key="field.edge"
       :label="field.label"
       :cm="field.cm"
-      @commit="resize(field.edge, $event)"
+      @commit="editor.resizeWall(room.id, field.edge, cmToMm($event))"
       @focusin="markedWall = field.edge"
       @focusout="unmark(field.edge)"
     />
   </div>
-  <p v-if="note" class="note" role="alert">{{ note }}</p>
+  <p v-if="wallRefusal" class="note" role="alert">{{ RESIZE_NOTES[wallRefusal] }}</p>
   <Checkbox v-if="shared" v-model="moveNeighbours" label="Nachbarräume mit anpassen" />
-  <p class="help">
-    Es bewegt sich die rechte oder untere Wand.
-    <template v-if="view === '2d'">Auf dem Plan ziehst du jede Wand an ihrem Griff.</template>
-  </p>
+  <!-- The plan shows which wall moves; without it, words have to. -->
+  <p v-if="view !== '2d'" class="help">Es bewegt sich die rechte oder untere Wand.</p>
 </template>
 
 <style scoped>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { planeOf } from "@zuhause/core";
 import type { Project } from "@zuhause/core";
 
 /** What a share link opens: the project to look at, or an invitation to plan together. */
@@ -58,7 +59,12 @@ useHead({
         <PlanThumb
           v-if="project.plan.rooms.length"
           class="thumb"
-          :rooms="project.plan.rooms.map((r, i) => ({ outline: r.outline, plane: i }))"
+          :rooms="
+            project.plan.rooms.map((r, i, rooms) => ({
+              outline: r.outline,
+              plane: planeOf(rooms, i),
+            }))
+          "
           :mm-per-px="PLAN_THUMB_MM_PER_PX / 2"
           shell
         />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { placeOpening, type Opening, type Point, type Room } from "@zuhause/core";
+import { placeOpening, type Opening, type Point, type Room, planeOf } from "@zuhause/core";
 
 /** Small plan for the room tour: where one is, where one looks, and every room to go to. */
 const props = defineProps<{
@@ -74,7 +74,10 @@ const wedge = computed(() => {
       @keydown.space.prevent="emit('go', room.id)"
     >
       <title>{{ room.name }}</title>
-      <polygon :points="points(room.outline)" :style="{ fill: roomPlane(i).fill }" />
+      <polygon
+        :points="points(room.outline)"
+        :style="{ fill: roomPlane(planeOf(rooms, i)).fill }"
+      />
     </g>
     <polygon v-for="d in doors" :key="d.id" :points="d.points" class="door" />
     <polygon :points="wedge" class="wedge" />

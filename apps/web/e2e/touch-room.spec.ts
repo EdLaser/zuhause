@@ -26,6 +26,13 @@ test.beforeEach(async ({ browser, page: signedIn }) => {
 test.afterEach(() => page.context().close());
 
 const tap = (at: Finger) => fingers(page, [at], [at]);
+/** From the bar: leave the room just drawn, then draw another. */
+async function draw() {
+  const done = page.getByRole("button", { name: "Fertig" });
+  if (await done.isVisible()) await done.tap();
+  await page.getByRole("button", { name: /^Räume/ }).tap();
+  await page.getByRole("button", { name: "Raum zeichnen" }).tap();
+}
 const corners = () => page.locator(".draft-point");
 
 test("draw a room with a finger, taking a corner back", async ({ project }) => {
@@ -60,20 +67,17 @@ test("draw a room with a finger, taking a corner back", async ({ project }) => {
   expect(areaM2(saved.plan.rooms[0]!.outline)).toBeGreaterThan(1);
 
   // Closing by button, and leaving a drawing.
-  await page.getByRole("button", { name: "Raum", exact: true }).tap();
+  await draw();
   await tap(at(0.3, 0.5));
   await tap(at(0.6, 0.5));
   await tap(at(0.6, 0.7));
   await close.tap();
   await expect(page.getByRole("heading", { name: "Raum 2" })).toBeVisible();
-  await page.getByRole("button", { name: "Raum", exact: true }).tap();
+  await draw();
   await tap(at(0.3, 0.5));
   await page.getByRole("button", { name: "Abbrechen" }).tap();
   await expect(corners()).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Auswählen" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(page.getByRole("button", { name: "Abbrechen" })).toBeHidden();
   expect((await savedProject(page, project.id)).plan.rooms).toHaveLength(2);
 });
 
@@ -96,10 +100,13 @@ test("a finger moves a wall at its grip only", async ({ project }) => {
   expect((await savedProject(page, project.id)).plan.rooms).toEqual(plan.rooms);
 
   // The top wall's grip lies free below the switches.
-  await page
-    .getByRole("navigation", { name: "Räume" })
-    .getByRole("button", { name: "Wohnzimmer" })
-    .tap();
+  // The browser swallows a tap that comes right after a quick swipe.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Fertig" }).tap({ timeout: 500 });
+    await expect(page.getByRole("button", { name: "Fertig" })).toBeHidden({ timeout: 500 });
+  }).toPass();
+  await page.getByRole("button", { name: /^Räume/ }).tap();
+  await page.getByRole("button", { name: /^Wohnzimmer/ }).tap();
   const [tx, ty] = await grip(0);
   await fingers(page, [[tx, ty]], [[tx, ty + 30]]);
   await expect

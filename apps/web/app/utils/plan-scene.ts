@@ -13,6 +13,7 @@ import {
   type Plan,
   type Point,
   type StyleId,
+  planeOf,
 } from "@zuhause/core";
 import {
   BackSide,
@@ -359,7 +360,7 @@ export function buildPlanScene(plan: Plan, options: PlanSceneOptions): PlanScene
       ? keep(
           new MeshBasicMaterial({
             // Planes are given as `var(--name)`.
-            color: cssColor(roomPlane(index).fill.slice(4, -1)),
+            color: cssColor(roomPlane(planeOf(plan.rooms, index)).fill.slice(4, -1)),
             // Behind the wall standing on its edge, so no floor shows through along the seam.
             polygonOffset: true,
             polygonOffsetFactor: 2,
