@@ -1,29 +1,8 @@
-import { devices, type BrowserContext, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { API, expect, savedProject, test } from "./support/app.ts";
+import { fingers, openPhone } from "./support/phone.ts";
 
 /** Two fingers on a phone, in the 2D plan, the 3D view and the room tour. */
-type Finger = [x: number, y: number];
-
-/** Puts fingers down one after the other, moves them in steps and lifts them. */
-async function fingers(page: Page, from: Finger[], to: Finger[]) {
-  const cdp = await page.context().newCDPSession(page);
-  const send = (type: "touchStart" | "touchMove" | "touchEnd", at: Finger[]) =>
-    cdp.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: at.map(([x, y], id) => ({ x, y, id })),
-    });
-  for (let n = 1; n <= from.length; n++) await send("touchStart", from.slice(0, n));
-  for (let step = 1; step <= 5; step++)
-    await send(
-      "touchMove",
-      from.map(([x, y], i): Finger => [
-        x + ((to[i]![0] - x) * step) / 5,
-        y + ((to[i]![1] - y) * step) / 5,
-      ]),
-    );
-  await send("touchEnd", []);
-}
-
 const plan = {
   rooms: [
     {
@@ -49,22 +28,12 @@ const plan = {
   ],
 };
 
-let phone: BrowserContext;
 let page: Page;
 test.beforeEach(async ({ browser, page: signedIn, project }) => {
   await signedIn.request.patch(`${API}/projects/${project.id}`, { data: { plan } });
-  const { viewport, userAgent, deviceScaleFactor } = devices["iPhone 14"];
-  phone = await browser.newContext({
-    storageState: await signedIn.context().storageState(),
-    viewport,
-    userAgent,
-    deviceScaleFactor,
-    hasTouch: true,
-    isMobile: true,
-  });
-  page = await phone.newPage();
+  page = await openPhone(browser, signedIn);
 });
-test.afterEach(() => phone.close());
+test.afterEach(() => page.context().close());
 
 test("zoom the plan with two fingers without moving what lies under them", async ({ project }) => {
   await page.goto(`/projects/${project.id}`);

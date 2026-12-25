@@ -79,7 +79,7 @@ const scaleBar = computed(() => {
   <div
     class="editor"
     :style="{ '--panel': panelHeight }"
-    :class="{ touring: view === 'tour' && !selectedFurniture }"
+    :class="{ touring: view === 'tour' && !selectedFurniture, drawing: tool === 'room' }"
   >
     <EditorToolbar class="bar" />
     <nav v-if="plan.rooms.length" ref="roomSwitch" class="room-switch" aria-label="Räume">
@@ -356,6 +356,11 @@ const scaleBar = computed(() => {
     left: 0.75rem;
     bottom: 0.75rem;
   }
+  /* While drawing, the bottom row holds the buttons for it. */
+  .drawing .scale,
+  .drawing .measurements {
+    display: none;
+  }
 }
 @media (max-width: 760px) {
   .editor {
@@ -363,12 +368,15 @@ const scaleBar = computed(() => {
     grid-template-rows: auto auto minmax(0, 1fr) auto var(--panel);
     grid-template-areas: "bar" "rooms" "stage" "handle" "side";
   }
-  /* On the tour the rooms fill the screen; the panel comes up for a chosen piece. */
-  .touring {
+  /* On the tour the rooms fill the screen; the panel comes up for a chosen piece. Drawing needs
+     the space just as much. */
+  .touring,
+  .drawing {
     grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas: "bar" "rooms" "stage";
   }
-  .touring .side {
+  .touring .side,
+  .drawing .side {
     display: none;
   }
   .side {
@@ -424,7 +432,8 @@ const scaleBar = computed(() => {
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: "bar bar" "stage side";
   }
-  .touring {
+  .touring,
+  .drawing {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "bar" "stage";
   }

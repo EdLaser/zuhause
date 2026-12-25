@@ -76,4 +76,15 @@ nav {
     padding: 0 0.7rem;
   }
 }
+/* 320px, also a page at 400% zoom: the name keeps room to be read. */
+@media (max-width: 380px) {
+  .brand {
+    padding: 0 0.5rem;
+    font-size: 1.125rem;
+  }
+  .cell {
+    padding: 0 0.45rem;
+    font-size: 0.8125rem;
+  }
+}
 </style>

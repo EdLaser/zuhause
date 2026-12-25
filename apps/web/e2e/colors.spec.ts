@@ -32,7 +32,10 @@ test("own palette, a colour in the catalog and another one in the room", async (
 
   // Put a palette together.
   await page.goto("/catalog");
-  await page.getByRole("button", { name: "Eigene Paletten" }).click();
+  await page.getByRole("button", { name: "Sofa Lund bearbeiten" }).click();
+  const edit = page.getByRole("form", { name: "Sofa Lund bearbeiten" });
+  await edit.getByRole("button", { name: /^Farbe/ }).click();
+  await edit.getByRole("button", { name: "Eigene Paletten" }).click();
   const dialog = page.getByRole("dialog", { name: "Farbpaletten" });
   await dialog.getByRole("button", { name: "Neue Palette" }).click();
   await dialog.getByLabel("Name der Palette").fill("Herbst");
@@ -47,9 +50,6 @@ test("own palette, a colour in the catalog and another one in the room", async (
   await expect(dialog).toBeHidden();
 
   // Give the catalog piece a colour from it.
-  await page.getByRole("button", { name: "Bearbeiten" }).click();
-  const edit = page.getByRole("form", { name: "Sofa Lund bearbeiten" });
-  await edit.getByRole("button", { name: /^Farbe/ }).click();
   await edit
     .getByRole("region", { name: "Herbst" })
     .getByRole("button", { name: "Farbe #a63d2f" })

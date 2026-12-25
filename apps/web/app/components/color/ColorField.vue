@@ -92,7 +92,7 @@ const groups = computed(() => [
 }
 .toggle {
   margin-left: auto;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
