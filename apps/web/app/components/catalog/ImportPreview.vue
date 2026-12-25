@@ -37,18 +37,10 @@ const DIMS: Array<[Dim, string]> = [
   ["height", "Höhe"],
 ];
 
-// Editable copies: what the page said is a starting point, the person has the last word.
-const name = ref(props.product.name ?? "");
-const dims = reactive<Record<Dim, number | null>>({
-  width: props.product.dimensions.width ? mmToCm(props.product.dimensions.width) : null,
-  depth: props.product.dimensions.depth ? mmToCm(props.product.dimensions.depth) : null,
-  height: props.product.dimensions.height ? mmToCm(props.product.dimensions.height) : null,
-});
-const category = ref<FurnitureCategory>(props.product.category);
-const categoryOptions = CATEGORIES.map((c) => ({ value: c.value, label: c.label }));
+// What the page said is a starting point; the person has the last word in the fields.
+const fields = useTemplateRef("fields");
 const remember = ref(!props.known);
 const imageFailed = ref(false);
-const error = ref<string>();
 
 const missing = computed(() =>
   DIMS.filter(([d]) => !props.product.dimensions[d]).map(([, l]) => l),
@@ -64,19 +56,11 @@ const notice = computed(() => {
 });
 
 function place() {
-  error.value = undefined;
-  if (!name.value.trim()) return (error.value = "Gib dem Möbel einen Namen.");
-  if (DIMS.some(([d]) => !(dims[d]! > 0)))
-    return (error.value = "Breite, Tiefe und Höhe müssen größer als 0 cm sein.");
+  const piece = fields.value!.read();
+  if (!piece) return;
   emit("place", {
-    name: name.value.trim(),
-    dimensions: {
-      width: cmToMm(dims.width!),
-      depth: cmToMm(dims.depth!),
-      height: cmToMm(dims.height!),
-    },
+    ...piece,
     source: props.product.source,
-    category: category.value,
     ...(props.product.image ? { image: props.product.image } : {}),
     remember: remember.value,
   });
@@ -112,31 +96,8 @@ function place() {
     </p>
     <p v-if="notice" class="notice">{{ notice }}</p>
 
-    <Field label="Name">
-      <Input v-model="name" :data-akaza-invalid="!name.trim() || undefined" />
-    </Field>
-    <div class="dims">
-      <Field v-for="[dim, label] in DIMS" :key="dim" :label="`${label} (cm)`">
-        <NumberField
-          v-model="dims[dim]"
-          :min="1"
-          :step="0.5"
-          :aria-label="`${label} in Zentimetern`"
-          :data-akaza-invalid="!(dims[dim]! > 0) || undefined"
-        />
-      </Field>
-    </div>
-    <Field label="Kategorie">
-      <Select
-        :model-value="category"
-        :options="categoryOptions"
-        :teleport="false"
-        aria-label="Kategorie"
-        @update:model-value="(v: unknown) => (category = v as FurnitureCategory)"
-      />
-    </Field>
+    <CatalogPieceFields ref="fields" :initial="product" eager />
     <Checkbox v-if="askRemember" v-model="remember" label="Im Katalog merken" />
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="actions">
       <Button class="ink" :disabled="disabled" @click="place">{{ actionLabel }}</Button>
       <Button @click="emit('discard')">Anderer Link</Button>
@@ -209,11 +170,6 @@ function place() {
     rgb(17 17 17 / 0.06) 6px 8px
   );
 }
-.dims {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-}
 .actions {
   display: flex;
 }
@@ -222,12 +178,5 @@ function place() {
 }
 .actions :deep(.akaza-button + .akaza-button) {
   border-left: 0;
-}
-.error {
-  margin: 0;
-  font-size: 0.875rem;
-  font-weight: 500;
-  border: 2px solid var(--ink);
-  padding: 0.5rem 0.6rem;
 }
 </style>

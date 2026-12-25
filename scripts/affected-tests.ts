@@ -151,7 +151,7 @@ const E2E_COVERS: Record<string, string[]> = {
   ],
   "apps/web/e2e/catalog.spec.ts": [
     "apps/web/app/pages/catalog.vue",
-    "apps/web/app/components/{AppHeader,PieceBlock}.vue",
+    "apps/web/app/components/{AppHeader,CmField,PieceBlock}.vue",
     "apps/web/app/components/catalog/**",
     "apps/web/app/composables/{useCatalog,useCatalogGrouping}.ts",
     "apps/web/app/utils/{categories,library,units}.ts",
