@@ -346,6 +346,10 @@ A house in heavy ink lines with a red roof, a yellow and a blue room, on Ground.
 
 The update notice is a paper strip in a 3px ink frame at the bottom centre with "Aktualisieren" (ink) and "Später". The install card is a paper block with a 1px ink rule on Wohnungen (dismissible) and on the account page.
 
+### People Page
+
+For admins, laid out like Wohnungen: one ruled form with the page's yellow action, then open invitations and accounts as lists under 3px rules. "Senden" (ink) appears where the device can share, otherwise "Kopieren" takes its place.
+
 ### Shared Plan
 
 Viewers see the editor without tools, forms and actions: the name with "von …" in the bar, "Nur ansehen" where the save state sits, dimensions as text.

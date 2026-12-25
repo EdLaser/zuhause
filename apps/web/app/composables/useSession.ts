@@ -19,8 +19,11 @@ export function useSession() {
     known.value = true;
   }
 
-  async function register(input: { name: string; email: string; password: string }) {
-    await api.register(input);
+  async function register(
+    input: { name: string; email: string; password: string },
+    invitation: string,
+  ) {
+    await api.register(input, invitation);
     await forget();
     await load(true);
   }

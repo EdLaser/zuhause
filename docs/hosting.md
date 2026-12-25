@@ -80,10 +80,23 @@ POSTGRES_PASSWORD=
 5. Under **Domains** add your domain: service `zuhause-web`, container port `3000`, path `/`, HTTPS
    on with a Let's Encrypt certificate.
 6. **Deploy.** The first build takes a few minutes. Domain changes also need a new deployment.
-7. Open the domain and **register right away**. Registration is open to everyone who finds the
-   address, and the first account takes over any projects from before there were accounts.
+7. **Become the admin.** Open the logs of `zuhause-api`. While there is no admin, they show a link like
+   `https://zuhause.example/invite/…`. Open it and create your account. It works once; every restart
+   prints a new one until there is an admin.
 
 `zuhause-api` and `zuhause-db` get no domain and no published port. They should stay that way.
+
+## Inviting people
+
+Nobody can register without an invitation. As admin, open your account page (your name at the top
+right), then **Personen einladen**: write down whom the link is for, and send it. Each link makes one
+account and is valid for seven days. Open invitations can be withdrawn.
+
+If the admin account is lost, run this in the terminal of `zuhause-api` for a new admin link:
+
+```sh
+bun src/invite.ts --admin
+```
 
 ## Updates
 

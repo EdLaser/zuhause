@@ -1,8 +1,11 @@
 import type {
+  AccountRole,
   CatalogItem,
   CreateCatalogItem,
   CreateProject,
   ImportedProduct,
+  Invitation,
+  Person,
   Project,
   ShareRole,
   Sharing,
@@ -15,6 +18,7 @@ export interface Account {
   id: string;
   name: string;
   email: string;
+  role: AccountRole;
 }
 
 /** HTTP status of a failed request; undefined when the server could not be reached. */
@@ -67,8 +71,14 @@ export function useApi() {
 
     // --- account (served by Better Auth) ---
     getSession: () => api<{ user: Account } | null>("/auth/get-session"),
-    register: (body: { name: string; email: string; password: string }) =>
-      api("/auth/sign-up/email", { method: "POST", body }),
+    /** Creates an account with the token of an invitation. */
+    register: (body: { name: string; email: string; password: string }, invitation: string) =>
+      api("/auth/sign-up/email", {
+        method: "POST",
+        body,
+        headers: { "x-invitation": invitation },
+      }),
+    checkInvitation: (token: string) => api<{ valid: true }>(`/invitations/${token}`),
     signIn: (body: { email: string; password: string }) =>
       api("/auth/sign-in/email", { method: "POST", body }),
     signOut: () => api("/auth/sign-out", { method: "POST", body: {} }),
@@ -79,5 +89,12 @@ export function useApi() {
       }),
     deleteAccount: (password: string) =>
       api("/auth/delete-user", { method: "POST", body: { password } }),
+
+    // --- admins only ---
+    listPeople: () => api<Person[]>("/admin/people"),
+    listInvitations: () => api<Invitation[]>("/admin/invitations"),
+    invite: (note: string) =>
+      api<Invitation>("/admin/invitations", { method: "POST", body: { note } }),
+    withdrawInvitation: (id: string) => api(`/admin/invitations/${id}`, { method: "DELETE" }),
   };
 }

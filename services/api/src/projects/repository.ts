@@ -240,7 +240,11 @@ export function memoryProjectRepository(): ProjectRepository {
       const entry = store.get(id);
       return {
         links: Object.fromEntries(entry?.links ?? []),
-        members: [...(entry?.members.values() ?? [])],
+        members: [...(entry?.members.values() ?? [])].map(({ id: userId, name, email }) => ({
+          id: userId,
+          name,
+          email,
+        })),
       };
     },
     async setLink(id, role, active) {

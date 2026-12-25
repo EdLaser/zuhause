@@ -20,6 +20,8 @@ bun run db:migrate
 bun run dev            # web: http://localhost:3001, API: http://localhost:3000
 ```
 
+Accounts need an invitation. On the first start the API prints a link to create the admin account.
+
 ## Repository layout
 
 | Path            | What                                                                                         |

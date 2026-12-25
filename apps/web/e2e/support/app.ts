@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
 
 /** The API the web app talks to, for setting up and cleaning up test data directly. */
@@ -20,8 +21,19 @@ interface Project {
   };
 }
 
+/** A fresh link to create an account with, as someone with access to the server gets it. */
+export function invitationLink(role: "admin" | "user" = "user"): string {
+  const cwd = new URL("../../../../services/api/", import.meta.url).pathname;
+  const args = ["src/invite.ts", ...(role === "admin" ? ["--admin"] : [])];
+  return execFileSync("bun", args, { cwd, encoding: "utf8" }).trim();
+}
+
 /** Registers someone new; the browser context of `request` is signed in as them afterwards. */
-export async function register(request: APIRequestContext, name: string): Promise<Account> {
+export async function register(
+  request: APIRequestContext,
+  name: string,
+  role: "admin" | "user" = "user",
+): Promise<Account> {
   const account = {
     name,
     email: `e2e-${crypto.randomUUID()}@example.com`,
@@ -29,7 +41,7 @@ export async function register(request: APIRequestContext, name: string): Promis
   };
   const res = await request.post(`${WEB}/api/auth/sign-up/email`, {
     data: account,
-    headers: { origin: WEB },
+    headers: { origin: WEB, "x-invitation": invitationLink(role).split("/").at(-1)! },
   });
   expect(res.ok()).toBe(true);
   return account;

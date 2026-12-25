@@ -65,7 +65,8 @@ bucket stays private. Deleting a project deletes its images from the store.
 
 ## Accounts
 
-People register with name, e-mail address and password. [Better Auth](https://better-auth.com)
+Accounts exist only by invitation: people register with name, e-mail address and password through a
+link that works once, for seven days (`invitations`). The API refuses any registration without one. [Better Auth](https://better-auth.com)
 serves `/api/auth/*` (`services/api/src/auth/auth.ts`) and keeps `users`, `sessions`,
 `accounts` (password hashes) and `verifications` in Postgres.
 
@@ -77,11 +78,15 @@ serves `/api/auth/*` (`services/api/src/auth/auth.ts`) and keeps `users`, `sessi
   `X-Forwarded-For`. Run the API behind a proxy that sets this header itself; without it all
   visitors share one limit.
 - No e-mail is sent yet, so addresses are not verified and a forgotten password cannot be reset.
+- **Admins** (`users.role`) create and withdraw invitations on `/people` and see who has an account
+  (`/api/admin/*`, `requireAdmin`). They cannot open other people's projects. The role comes from
+  the invitation, never from what someone sends when registering.
+- **The first admin:** while there is none, the API prints a link for one to its log at every start.
+  `bun run invite --admin` in `services/api` prints one at any time.
 - Everything under `/api/projects`, `/api/catalog` and `/api/imports` needs a session
   (`requireUser`). The repositories take the person asking and find nothing they may not see, so
   other people's projects answer 404.
-- Projects and catalog pieces from before there were accounts have no owner. The first person to
-  register gets them (`adopt.ts`): register yourself before opening an instance to others.
+- Projects and catalog pieces from before there were accounts have no owner. The first person to register gets them (`adopt.ts`).
 - Deleting an account deletes its projects, images and catalog.
 
 ## Sharing

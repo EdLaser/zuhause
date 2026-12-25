@@ -6,6 +6,12 @@ export interface UserEnv {
   Variables: { user: User };
 }
 
+/** Goes after `requireUser`. */
+export const requireAdmin = createMiddleware<UserEnv>(async (c, next) => {
+  if (c.get("user").role !== "admin") return c.json({ error: "Only admins can do this" }, 403);
+  return next();
+});
+
 export const requireUser = (auth: Auth) =>
   createMiddleware<UserEnv>(async (c, next) => {
     const user = await auth.getUser(c.req.raw.headers);

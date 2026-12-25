@@ -1,4 +1,4 @@
-/** Everything but signing in and shared projects needs an account. */
+/** Everything but signing in, invitations and shared projects needs an account. */
 export default defineNuxtRouteMiddleware(async (to) => {
   const { user, load } = useSession();
   try {
@@ -8,6 +8,6 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return;
   }
   if (to.path === "/login") return user.value ? navigateTo(nextPath(to.query.next)) : undefined;
-  if (user.value || to.path.startsWith("/shared/")) return;
+  if (user.value || /^\/(shared|invite)\//.test(to.path)) return;
   return navigateTo({ path: "/login", query: to.path === "/" ? {} : { next: to.fullPath } });
 });

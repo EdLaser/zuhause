@@ -74,7 +74,12 @@ useHead({ title: "Konto · zuhause" });
     <main class="page">
       <h1>Dein Konto</h1>
       <p v-if="user" class="lead">{{ user.name }}, {{ user.email }}</p>
-      <Button @click="leave">Abmelden</Button>
+      <div class="strip">
+        <Button v-if="user?.role === 'admin'" class="ink" @click="navigateTo('/people')"
+          >Personen einladen</Button
+        >
+        <Button @click="leave">Abmelden</Button>
+      </div>
 
       <InstallApp class="install" />
 

@@ -1,5 +1,13 @@
 import type { Page } from "@playwright/test";
-import { API, expect, register, removeAccount, savedProject, test } from "./support/app.ts";
+import {
+  API,
+  expect,
+  invitationLink,
+  register,
+  removeAccount,
+  savedProject,
+  test,
+} from "./support/app.ts";
 
 const sofa = {
   id: "sofa",
@@ -37,7 +45,7 @@ const share = async (page: Page, kind: "Ansehen" | "Mitplanen") => {
   return link;
 };
 
-test("register, sign out and sign in again", async ({ browser }) => {
+test("create an account by invitation, sign out and sign in again", async ({ browser }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
   const account = {
@@ -48,7 +56,9 @@ test("register, sign out and sign in again", async ({ browser }) => {
   // Without an account every page leads to signing in, and back afterwards.
   await page.goto("/catalog");
   await expect(page).toHaveURL(/\/login\?next=/);
-  await page.getByRole("button", { name: "Konto anlegen" }).first().click();
+  await expect(page.getByRole("button", { name: "Konto anlegen" })).toHaveCount(0);
+  const invitation = invitationLink();
+  await page.goto(`${invitation}?next=/catalog`);
   const form = page.locator("form");
   await form.getByLabel("Name").fill(account.name);
   await form.getByLabel("E-Mail-Adresse").fill(account.email);
@@ -60,8 +70,12 @@ test("register, sign out and sign in again", async ({ browser }) => {
   await expect(page.getByRole("heading", { name: "Dein Katalog" })).toBeVisible();
 
   await page.getByRole("link", { name: "Carla" }).click();
+  await expect(page.getByRole("button", { name: "Personen einladen" })).toHaveCount(0);
   await page.getByRole("button", { name: "Abmelden" }).click();
   await expect(page).toHaveURL(/\/login$/);
+  await page.goto(invitation);
+  await expect(page.getByText("Diese Einladung gilt nicht mehr.")).toBeVisible();
+  await page.goto("/login");
   await form.getByLabel("E-Mail-Adresse").fill(account.email);
   await form.getByLabel("Passwort").fill("falsches-passwort");
   await form.getByRole("button", { name: "Anmelden" }).click();
@@ -76,6 +90,37 @@ test("register, sign out and sign in again", async ({ browser }) => {
   await page.getByRole("button", { name: "Endgültig löschen" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await context.close();
+});
+
+test("an admin invites someone and can withdraw an invitation", async ({ browser }) => {
+  const context = await browser.newContext();
+  const admin = await register(context.request, "Chefin", "admin");
+  const page = await context.newPage();
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Personen einladen" }).click();
+
+  const name = `Mama ${crypto.randomUUID().slice(0, 8)}`;
+  await page.getByLabel("Einladung für").fill(name);
+  await page.getByRole("button", { name: "Link erstellen" }).click();
+  const link = page.getByRole("textbox", { name: `Link für ${name}` });
+  const invitation = await link.inputValue();
+
+  const other = await browser.newContext();
+  const guest = await other.newPage();
+  await guest.goto(invitation);
+  await expect(guest.getByRole("button", { name: "Konto anlegen" })).toBeVisible();
+
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: name })
+    .getByRole("button", { name: "Zurückziehen" })
+    .click();
+  await expect(link).toHaveCount(0);
+  await guest.reload();
+  await expect(guest.getByText("Diese Einladung gilt nicht mehr.")).toBeVisible();
+  await removeAccount(context.request, admin);
+  await context.close();
+  await other.close();
 });
 
 test("a view link shows the plan without an account and without editing", async ({
