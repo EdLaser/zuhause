@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/EdLaser/zuhause/compare/core-v0.5.0...core-v0.6.0) (2026-12-25)
+
+
+### Features
+
+* **web:** give the plan the whole phone screen ([#53](https://github.com/EdLaser/zuhause/issues/53)) ([b05c433](https://github.com/EdLaser/zuhause/commit/b05c4336738eab05981d959474636398197520e4ebac89aad23ad48389420483))
+
 ## [0.5.0](https://github.com/EdLaser/zuhause/compare/core-v0.4.0...core-v0.5.0) (2026-12-25)
 
 

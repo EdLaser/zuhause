@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.6.0](https://github.com/EdLaser/zuhause/compare/web-v0.5.0...web-v0.6.0) (2026-12-25)
+
+
+### Features
+
+* **web:** draw and change rooms by finger ([#44](https://github.com/EdLaser/zuhause/issues/44)) ([ddecb09](https://github.com/EdLaser/zuhause/commit/ddecb0986a0030a6b5e69aaa5a3866b9ef54888301170a2eb975ee4d3ea85398))
+* **web:** give the plan the whole phone screen ([#53](https://github.com/EdLaser/zuhause/issues/53)) ([b05c433](https://github.com/EdLaser/zuhause/commit/b05c4336738eab05981d959474636398197520e4ebac89aad23ad48389420483))
+* **web:** make the room panel fit phones ([#45](https://github.com/EdLaser/zuhause/issues/45)) ([94846b9](https://github.com/EdLaser/zuhause/commit/94846b9322a080443bdff5948869d44b011ada537d96cfcd55d26558f051e31f))
+* **web:** place catalog pieces in an apartment ([#52](https://github.com/EdLaser/zuhause/issues/52)) ([eb1ca4e](https://github.com/EdLaser/zuhause/commit/eb1ca4efdd84f8d5e2c3a47b7f3fa52a7e3bd7323ccd9d0d911762925a8ad1b7))
+* **web:** put the catalog's furniture first ([#51](https://github.com/EdLaser/zuhause/issues/51)) ([95c4e12](https://github.com/EdLaser/zuhause/commit/95c4e12c206db24220659056b55d1a4fa60ba6ab9507cb1c555e41f3830e5559))
+
+
+### Bug Fixes
+
+* **web:** confirm, undo and keep catalog changes in place ([#49](https://github.com/EdLaser/zuhause/issues/49)) ([683a6bd](https://github.com/EdLaser/zuhause/commit/683a6bdd963b93e145b6036c5ffea23657affbed110817c3872057f10357d28b))
+* **web:** keep catalog measurements exactly as typed ([#47](https://github.com/EdLaser/zuhause/issues/47)) ([f2c6988](https://github.com/EdLaser/zuhause/commit/f2c69885db7703eec2c291bdd28154c7edcc2b1645b755fec88dcd382c3796b6))
+* **web:** polish the room editing pane ([#41](https://github.com/EdLaser/zuhause/issues/41)) ([b279e54](https://github.com/EdLaser/zuhause/commit/b279e5460c9d4bfee401f4226ab5b8dd9246c53c19255b43fc51a1d4d487e699))
+* **web:** repair the category list and scale drawings ([#46](https://github.com/EdLaser/zuhause/issues/46)) ([bd50660](https://github.com/EdLaser/zuhause/commit/bd506603beb5e98cf532e7a6a98d1c9d61a3aa621478599a6cdaf56554d6fa94))
+
 ## [0.5.0](https://github.com/EdLaser/zuhause/compare/web-v0.4.0...web-v0.5.0) (2026-12-25)
 
 
