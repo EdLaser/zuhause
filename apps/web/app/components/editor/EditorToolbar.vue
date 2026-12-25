@@ -6,12 +6,12 @@ const { tool, saveState, canUndo, canRedo, name, project, readonly } = editor;
 const sharing = ref(false);
 const online = useOnline();
 
-// Phones get shorter tool labels so the tools and Rückgängig fit one row.
+// Phones and narrow windows get shorter tool labels so the tools and Rückgängig fit one row.
 const narrow = ref(false);
 let query: MediaQueryList | undefined;
 const onQuery = () => (narrow.value = query!.matches);
 onMounted(() => {
-  query = window.matchMedia("(max-width: 760px)");
+  query = window.matchMedia("(max-width: 1130px)");
   onQuery();
   query.addEventListener("change", onQuery);
 });
@@ -182,6 +182,26 @@ const saveLabel = computed(
   color: var(--ink);
   font-weight: 600;
   text-decoration: underline double;
+}
+/* A phone on its side or a small tablet: still one row, in tighter cells. */
+@media (max-width: 1130px) {
+  .project-name {
+    min-width: 3rem;
+    margin: 0 0.5rem;
+  }
+  .cells :deep(.akaza-toggle-group-item),
+  .cells :deep(.akaza-button),
+  .toolbar :deep(.share) {
+    padding: 0 0.7rem;
+    font-size: 0.875rem;
+  }
+  .brand {
+    padding: 0 1rem;
+  }
+  .save {
+    padding: 0 0.75rem;
+    font-size: 0.8125rem;
+  }
 }
 @media (max-width: 760px) {
   .toolbar {

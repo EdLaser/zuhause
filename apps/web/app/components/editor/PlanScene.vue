@@ -490,7 +490,7 @@ canvas:focus-visible {
   height: 3px;
   margin: -1.5px 0 0;
 }
-@media (max-width: 760px) {
+@media (max-width: 1130px) {
   .note {
     top: 3.75rem;
     left: 0.75rem;
