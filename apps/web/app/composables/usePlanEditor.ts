@@ -48,11 +48,12 @@ const REFRESH_MS = 10_000;
 const newId = () => crypto.randomUUID();
 /**
  * Screen space kept clear when fitting. Desktop: hint and 2D/3D switch at the top, scale bar and zoom along the
- * bottom. Phone (narrow stage): switch and zoom sit at the top and only the scale bar stays at the bottom.
+ * bottom. Phone (narrow stage): switch and zoom sit at the top, clear of the top wall's grip, and only the scale bar
+ * stays at the bottom.
  */
 const fitInsets = (size: { width: number }) =>
   size.width < 600
-    ? { top: 52, right: 12, bottom: 36, left: 12 }
+    ? { top: 78, right: 12, bottom: 36, left: 12 }
     : { top: 76, right: 32, bottom: 76, left: 32 };
 
 /**
