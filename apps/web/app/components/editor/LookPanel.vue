@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-  DEFAULT_CEILING_HEIGHT,
   DEFAULT_STYLE,
   STYLES,
   type FloorFinish,
@@ -87,10 +86,6 @@ const wallsModel = computed({
   get: () => (cutWalls.value ? "cut" : "full"),
   set: (v) => (cutWalls.value = (Array.isArray(v) ? v[0] : v) !== "full"),
 });
-function setCeiling(cm: number | null) {
-  if (cm === null || !(cm >= 100 && cm <= 1000)) return;
-  editor.setCeilingHeight(cmToMm(cm));
-}
 </script>
 
 <template>
@@ -145,16 +140,7 @@ function setCeiling(cm: number | null) {
         aria-label="Wände zeigen"
         class="switch"
       />
-      <Field label="Raumhöhe (cm)">
-        <NumberField
-          :model-value="mmToCm(plan.ceilingHeight ?? DEFAULT_CEILING_HEIGHT)"
-          :min="100"
-          :max="1000"
-          :step="1"
-          aria-label="Raumhöhe in Zentimetern"
-          @value-commit="setCeiling"
-        />
-      </Field>
+      <EditorCeilingField />
     </div>
   </div>
 </template>

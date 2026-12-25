@@ -64,3 +64,27 @@ test("see the plan in 3D, change its look and compare styles", async ({ page, pr
   await expect(scene).toBeHidden();
   await expect(page.getByRole("application", { name: "Grundriss" })).toBeVisible();
 });
+
+test("set the ceiling height on the plan, in 3D and on the tour", async ({ page, project }) => {
+  await page.request.patch(`${API}/projects/${project.id}`, { data: { plan } });
+  await page.goto(`/projects/${project.id}`);
+  const height = page.getByRole("spinbutton", { name: "Raumhöhe in Zentimetern" });
+  await expect(height).toHaveValue("250");
+  await height.fill("320");
+  await height.press("Tab");
+  expect((await savedProject(page, project.id)).plan).toMatchObject({ ceilingHeight: 3200 });
+
+  // There is one field in every view, and all of them show the same height.
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  await expect(height).toHaveValue("320");
+  await height.fill("275");
+  await height.press("Tab");
+  await page.getByRole("button", { name: "Rundgang" }).click();
+  await expect(height).toHaveValue("275");
+  await page.getByRole("button", { name: "2D", exact: true }).click();
+  await expect(height).toHaveValue("275");
+  expect((await savedProject(page, project.id)).plan).toMatchObject({ ceilingHeight: 2750 });
+
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(height).toHaveValue("320");
+});
