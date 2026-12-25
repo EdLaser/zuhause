@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { guessCategory, type CatalogItem, type FurnitureCategory } from "@zuhause/core";
+import type { CatalogItem } from "@zuhause/core";
 import type { ConfirmedImport } from "~/components/catalog/ImportPreview.vue";
 
 const catalog = useCatalog();
@@ -26,9 +26,8 @@ const filtered = computed(() => {
 const { options: groupingOptions, model: groupingModel, groups } = useCatalogGrouping(filtered);
 /** Every block on the page at one scale, so pieces compare by size. */
 const scaleMm = computed(() => libraryScale([...catalog.items.value, ...LIBRARY]));
-const categoryOptions = CATEGORIES.map((c) => ({ value: c.value, label: c.label }));
 
-const cm = (mm: number) => String(mmToCm(mm)).replace(".", ",");
+const cm = (mm: number) => formatCm(mmToCm(mm));
 const added = (iso: string) =>
   new Date(iso).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" });
 
@@ -43,50 +42,19 @@ async function saveImport(piece: ConfirmedImport) {
   }
 }
 
-const form = reactive({
-  name: "",
-  width: null as number | null,
-  depth: null as number | null,
-  height: null as number | null,
-  category: "other" as FurnitureCategory,
-  categoryTouched: false,
-  color: undefined as string | undefined,
-});
+const ownFields = useTemplateRef("ownFields");
+/** Counts the pieces added by hand; the next one starts with empty fields. */
+const ownForm = ref(0);
 const formError = ref<string>();
-watch(
-  () => form.name,
-  (name) => {
-    if (!form.categoryTouched) form.category = guessCategory(name);
-  },
-);
 
 async function addManual() {
+  const piece = ownFields.value!.read();
+  if (!piece) return;
   formError.value = undefined;
-  const name = form.name.trim();
-  if (!name) return (formError.value = "Gib dem Möbel einen Namen, zum Beispiel „Sofa“.");
-  if ([form.width, form.depth, form.height].some((d) => !(d! > 0)))
-    return (formError.value = "Breite, Tiefe und Höhe müssen größer als 0 cm sein.");
   try {
-    await catalog.add({
-      name,
-      dimensions: {
-        width: cmToMm(form.width!),
-        depth: cmToMm(form.depth!),
-        height: cmToMm(form.height!),
-      },
-      source: { type: "manual" },
-      category: form.category,
-      ...(form.color && { color: form.color }),
-    });
-    notice.value = `„${name}“ ist jetzt im Katalog.`;
-    Object.assign(form, {
-      name: "",
-      width: null,
-      depth: null,
-      height: null,
-      categoryTouched: false,
-      color: undefined,
-    });
+    await catalog.add({ ...piece, source: { type: "manual" } });
+    notice.value = `„${piece.name}“ ist jetzt im Katalog.`;
+    ownForm.value++;
   } catch {
     formError.value = "Speichern hat nicht geklappt. Versuch es noch einmal.";
   }
@@ -94,52 +62,6 @@ async function addManual() {
 
 // --- editing and removing --------------------------------------------------------------------
 const editing = ref<string>();
-const draft = reactive({
-  name: "",
-  width: 0 as number | null,
-  depth: 0 as number | null,
-  height: 0 as number | null,
-  category: "other" as FurnitureCategory,
-  color: undefined as string | undefined,
-});
-const draftError = ref<string>();
-
-function startEdit(item: CatalogItem) {
-  confirming.value = undefined;
-  editing.value = item.id;
-  draftError.value = undefined;
-  Object.assign(draft, {
-    name: item.name,
-    width: mmToCm(item.dimensions.width),
-    depth: mmToCm(item.dimensions.depth),
-    height: mmToCm(item.dimensions.height),
-    category: item.category,
-    color: item.color,
-  });
-}
-
-async function saveEdit(id: string) {
-  draftError.value = undefined;
-  if (!draft.name.trim()) return (draftError.value = "Gib dem Möbel einen Namen.");
-  if ([draft.width, draft.depth, draft.height].some((d) => !(d! > 0)))
-    return (draftError.value = "Breite, Tiefe und Höhe müssen größer als 0 cm sein.");
-  try {
-    await catalog.update(id, {
-      name: draft.name.trim(),
-      dimensions: {
-        width: cmToMm(draft.width!),
-        depth: cmToMm(draft.depth!),
-        height: cmToMm(draft.height!),
-      },
-      category: draft.category,
-      color: draft.color ?? null,
-    });
-    editing.value = undefined;
-  } catch {
-    draftError.value = "Speichern hat nicht geklappt. Versuch es noch einmal.";
-  }
-}
-
 const confirming = ref<string>();
 async function remove(item: CatalogItem) {
   try {
@@ -183,47 +105,12 @@ useHead({ title: "Katalog · zuhause" });
             @submit.prevent="addManual"
           >
             <h3 id="own-title" class="sub">Eigene Maße</h3>
-            <Field label="Name">
-              <Input v-model="form.name" placeholder="z. B. Omas Kommode" />
-            </Field>
-            <div class="dims">
-              <Field label="Breite (cm)"
-                ><NumberField
-                  v-model="form.width"
-                  :min="1"
-                  :step="0.5"
-                  aria-label="Breite in Zentimetern"
-              /></Field>
-              <Field label="Tiefe (cm)"
-                ><NumberField
-                  v-model="form.depth"
-                  :min="1"
-                  :step="0.5"
-                  aria-label="Tiefe in Zentimetern"
-              /></Field>
-              <Field label="Höhe (cm)"
-                ><NumberField
-                  v-model="form.height"
-                  :min="1"
-                  :step="0.5"
-                  aria-label="Höhe in Zentimetern"
-              /></Field>
-            </div>
-            <Field label="Kategorie">
-              <Select
-                :model-value="form.category"
-                :options="categoryOptions"
-                :teleport="false"
-                aria-label="Kategorie"
-                @update:model-value="
-                  (v: unknown) => {
-                    form.category = v as FurnitureCategory;
-                    form.categoryTouched = true;
-                  }
-                "
-              />
-            </Field>
-            <ColorField v-model="form.color" />
+            <CatalogPieceFields
+              :key="ownForm"
+              ref="ownFields"
+              with-color
+              name-placeholder="z. B. Omas Kommode"
+            />
             <p v-if="formError" class="error" role="alert">{{ formError }}</p>
             <Button type="submit" class="ink">In den Katalog</Button>
           </form>
@@ -305,7 +192,11 @@ useHead({ title: "Katalog · zuhause" });
                     <template v-else>
                       <Button
                         :aria-expanded="editing === item.id"
-                        @click="editing === item.id ? (editing = undefined) : startEdit(item)"
+                        @click="
+                          editing === item.id
+                            ? (editing = undefined)
+                            : ((editing = item.id), (confirming = undefined))
+                        "
                         >Bearbeiten</Button
                       >
                       <Button
@@ -317,43 +208,12 @@ useHead({ title: "Katalog · zuhause" });
                   </span>
                 </div>
 
-                <form
+                <CatalogEditForm
                   v-if="editing === item.id"
-                  class="edit"
-                  novalidate
-                  :aria-label="`${item.name} bearbeiten`"
-                  @submit.prevent="saveEdit(item.id)"
-                >
-                  <Field label="Name"><Input v-model="draft.name" /></Field>
-                  <div class="dims">
-                    <Field label="Breite (cm)"
-                      ><NumberField v-model="draft.width" :min="1" :step="0.5"
-                    /></Field>
-                    <Field label="Tiefe (cm)"
-                      ><NumberField v-model="draft.depth" :min="1" :step="0.5"
-                    /></Field>
-                    <Field label="Höhe (cm)"
-                      ><NumberField v-model="draft.height" :min="1" :step="0.5"
-                    /></Field>
-                  </div>
-                  <Field label="Kategorie">
-                    <Select
-                      :model-value="draft.category"
-                      :options="categoryOptions"
-                      :teleport="false"
-                      aria-label="Kategorie"
-                      @update:model-value="
-                        (v: unknown) => (draft.category = v as FurnitureCategory)
-                      "
-                    />
-                  </Field>
-                  <ColorField v-model="draft.color" />
-                  <p v-if="draftError" class="error" role="alert">{{ draftError }}</p>
-                  <div class="edit-actions">
-                    <Button type="submit" class="ink">Speichern</Button>
-                    <Button @click="editing = undefined">Abbrechen</Button>
-                  </div>
-                </form>
+                  :item="item"
+                  @saved="editing = undefined"
+                  @cancel="editing = undefined"
+                />
               </li>
             </ul>
           </section>
@@ -420,11 +280,6 @@ h1 {
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
-}
-.dims {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
 }
 .list {
   display: flex;
@@ -516,24 +371,12 @@ h1 {
   font-size: 0.875rem;
   color: var(--ink-soft);
 }
-.actions,
-.edit-actions {
+.actions {
   display: flex;
   flex: none;
 }
-.actions :deep(.akaza-button + .akaza-button),
-.edit-actions :deep(.akaza-button + .akaza-button) {
+.actions :deep(.akaza-button + .akaza-button) {
   border-left: 0;
-}
-.edit {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  max-width: 32rem;
-  margin: 0 0 1rem 6rem;
-  padding: 1rem;
-  border: var(--rule-heavy);
-  background: var(--paper);
 }
 @media (max-width: 900px) {
   .columns {
@@ -559,9 +402,6 @@ h1 {
   }
   .actions :deep(.akaza-button) {
     flex: 1;
-  }
-  .edit {
-    margin-left: 0;
   }
 }
 </style>

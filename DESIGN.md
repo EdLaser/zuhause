@@ -257,6 +257,7 @@ The toolbar's ToggleGroup: Auswählen, Raum zeichnen, Tür/Fenster, Möbel. Full
 
 - **Input:** paper, 1px ink border, square, 40px high, 7px × 10px padding. Placeholder #77776f.
 - **Number field:** a stepper of three ruled cells (− value +), with steppers 28px wide and the value centred.
+- **Centimetre field:** in the catalog's forms, a plain input without steppers that keeps a length to the millimetre as typed, with comma or point, and writes it with a comma. The up and down keys change it by 1 cm.
 - **Invalid:** a 2px border plus faint 45° ink hatching, never a red border.
 - **Checkbox:** a 20px square with a 1px ink frame; checked fills an inset ink square (3px paper gap), state by form, not colour.
 - **Select:** the trigger looks like an input; the open list is as wide as its trigger, paper with a 1px ink frame, options divided by Hairline rules, the highlighted option on Render White, the chosen one in 600 weight.
@@ -337,7 +338,7 @@ The confirmation step of a shop import, framed by a 3px ink rule. It shows:
 - the shop's product photo in a ruled square, or "Kein Bild";
 - the name, the shop as a link, and "Ist das das richtige Möbel?";
 - a hatched notice when values are missing or their order was assumed;
-- editable fields for name, the three dimensions and the category.
+- editable fields for name, the three dimensions and the category, the same as in the catalog's other forms, with a small drawing that says which side is the width and which the depth.
 
 Missing dimensions show the invalid hatch until filled. "Ins Zimmer stellen" (ink) and "Anderer Link" share one ruled strip. The photo loads with `referrerpolicy="no-referrer"`.
 

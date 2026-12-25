@@ -19,7 +19,7 @@ test("import a shop link into the catalog, correct it and remove it", async ({ p
   await expect(preview.getByText("Ist das das richtige Möbel?")).toBeVisible();
 
   // The page gave no height: the preview asks for it before saving.
-  const height = preview.getByRole("spinbutton", { name: /Höhe/ });
+  const height = preview.getByRole("textbox", { name: "Höhe (cm)" });
   await height.fill("180");
   await height.blur();
   await preview.getByRole("button", { name: "In den Katalog" }).click();
@@ -65,4 +65,40 @@ test("the category list opens under its field, and pieces are drawn in the middl
     .toBeLessThan(2);
   await page.getByRole("option", { name: "Tische" }).click();
   await expect(field).toContainText("Tische");
+});
+
+test("measurements stay as they were typed, and what is missing is marked", async ({ page }) => {
+  await page.goto("/catalog");
+  const form = page.getByRole("form", { name: "Eigene Maße" });
+  const cm = (label: string) => form.getByRole("textbox", { name: `${label} (cm)` });
+  const save = form.getByRole("button", { name: "In den Katalog" });
+
+  await form.getByLabel("Name").fill("Regal in der Nische");
+  await cm("Breite").fill("48,3");
+  await cm("Tiefe").fill("30.7");
+  await save.click();
+  await expect(form.getByRole("alert")).toContainText("Höhe braucht einen Wert");
+  await expect(cm("Höhe")).toBeFocused();
+  await expect(cm("Höhe")).toHaveAttribute("aria-invalid", "true");
+  await expect(cm("Breite")).not.toHaveAttribute("aria-invalid");
+  await expect(cm("Tiefe")).toHaveValue("30,7");
+
+  // Far too large is asked about once; a corrected value saves with a single click.
+  await cm("Höhe").pressSequentially("1803");
+  await save.click();
+  await expect(form.getByRole("alert")).toContainText("Höhe 1803 cm: Stimmt das?");
+  await cm("Höhe").fill("180,3");
+  await save.click();
+  await expect(cm("Höhe")).toHaveValue("");
+  const items = await (await page.request.get(`${API}/catalog`)).json();
+  expect(items).toMatchObject([
+    { category: "storage", dimensions: { width: 483, depth: 307, height: 1803 } },
+  ]);
+
+  const row = page.getByRole("listitem").filter({ hasText: "Regal in der Nische" });
+  await row.getByRole("button", { name: "Bearbeiten" }).click();
+  const width = row.getByRole("textbox", { name: "Breite (cm)" });
+  await expect(width).toHaveValue("48,3");
+  await width.press("ArrowUp");
+  await expect(width).toHaveValue("49,3");
 });
