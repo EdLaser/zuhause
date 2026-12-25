@@ -19,7 +19,22 @@ const {
 
 // --- add furniture -------------------------------------------------------------------
 const catalog = useCatalog();
-onMounted(() => void (readonly || catalog.load()));
+const route = useRoute();
+const router = useRouter();
+onMounted(async () => {
+  if (readonly) return;
+  await catalog.load();
+  // Sent here from the catalog with ?moebel=<id>. The id leaves the address before the piece is
+  // placed, so that loading the page again does not place it twice.
+  const { moebel, ...query } = route.query;
+  if (!moebel) return;
+  await router.replace({ query });
+  const item = catalog.items.value.find((i) => i.id === moebel);
+  const [largest] = plan.value.rooms.toSorted((a, b) => area(b.outline) - area(a.outline));
+  if (!item || !largest) return;
+  editor.fitRoom(largest.id);
+  place(item, false);
+});
 onBeforeUnmount(catalog.forgetRemoved);
 const catalogNote = ref<string>();
 

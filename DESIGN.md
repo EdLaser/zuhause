@@ -365,7 +365,7 @@ The signed-in person's name is a cell at the right end and leads to the account 
 
 ### Dialog
 
-A paper sheet (max 512px) in a 3px ink frame over the page dimmed with ink at 45%. No shadow, no rounding. Display-face title, sections ruled by 1px ink lines, Schließen at the bottom right. Used for Teilen.
+A paper sheet (max 512px) in a 3px ink frame over the page dimmed with ink at 45%. No shadow, no rounding. Display-face title, sections ruled by 1px ink lines, Schließen at the bottom right. Used for Teilen, the colour palettes and "In welche Wohnung?".
 
 ### App Icon
 
@@ -399,7 +399,9 @@ Each row has:
 - the piece's block in an 80px ruled square, at the page's shared scale;
 - the shop photo, when there is one and it loads (not on phones);
 - name, W × D × H, and in Soft Ink what the group heading does not already say: the category or the source, with a link to the shop;
-- a ruled "Bearbeiten" button, on phones across the full width below.
+- a ruled pair "Einplanen" above "Bearbeiten", as high as the block; on phones side by side across the full width below.
+
+"Einplanen" asks in a dialog which apartment the piece goes into and opens the editor with it placed in the largest room, selected.
 
 Editing opens an inline form framed by a 3px ink rule, with "Entfernen" set apart at its right end. Several can be open at once; Escape asks before it throws changes away. A removed piece leaves "Rückgängig" in its place, in the editor's catalog too, until the page is left. What was saved or failed is said where it happened: at the form, in the row, never at the top of the page.
 
