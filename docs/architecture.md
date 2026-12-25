@@ -224,6 +224,12 @@ turned away from the camera, and rooms get a ceiling. Where two rooms share one 
 wall is a sheet only visible from its own side. Both 3D views draw through `scene-stage.ts`, which
 owns the renderer, the canvas size and drawing on demand.
 
+One stands on the stops worked out by `tourStops` and walks along their links (`walk.ts`). Ways are
+offered as HTML buttons projected onto the floor; doors out of view are signposted at the edge.
+A click on a door, the floor or a wall takes the way that fits, a click on a piece selects it. While
+walking, the position follows the route in the draw loop, which stops on arrival. With reduced
+motion one is there at once. When the plan changes, one goes on from the nearest stop.
+
 ## UI components and design
 
 - Controls come from [akaza-ui](https://akaza-ui.com), a headless Vue library

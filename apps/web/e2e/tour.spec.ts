@@ -34,6 +34,37 @@ const plan = {
     },
   ],
 };
+/** A door between living room and bath, and none to the study. */
+const withDoor = {
+  ...plan,
+  rooms: [
+    ...plan.rooms,
+    {
+      id: "study",
+      name: "Arbeitszimmer",
+      outline: [
+        { x: 0, y: 4120 },
+        { x: 3000, y: 4120 },
+        { x: 3000, y: 7000 },
+        { x: 0, y: 7000 },
+      ],
+    },
+  ],
+  openings: [
+    {
+      id: "door",
+      kind: "door",
+      room: "living",
+      edge: 1,
+      at: 1200,
+      width: 900,
+      height: 2010,
+      sill: 0,
+      hinge: "start",
+      swing: "in",
+    },
+  ],
+};
 
 test("stand in a room and look around", async ({ page, project }) => {
   await page.request.patch(`${API}/projects/${project.id}`, { data: { plan } });
@@ -46,12 +77,9 @@ test("stand in a room and look around", async ({ page, project }) => {
   const shelf = page.getByRole("heading", { name: "Regal", level: 2 });
   await expect(shelf).toBeVisible();
 
-  // Turned away from it, a click in the middle meets only the wall.
   await page.keyboard.press("Escape");
   await expect(shelf).toBeHidden();
   for (let i = 0; i < 12; i++) await view.press("ArrowRight");
-  await view.click();
-  await expect(shelf).toBeHidden();
 
   // Dragged back by about the same angle, the shelf is in the middle again.
   const box = (await view.boundingBox())!;
@@ -62,10 +90,41 @@ test("stand in a room and look around", async ({ page, project }) => {
   await page.mouse.up();
   await view.click();
   await expect(shelf).toBeVisible();
+
+  // Turned away from it, a click in the middle meets something else.
+  await page.keyboard.press("Escape");
+  for (let i = 0; i < 12; i++) await view.press("ArrowRight");
+  await view.click();
+  await expect(shelf).toBeHidden();
 });
 
 test("a link opens the tour in a given room", async ({ page, project }) => {
   await page.request.patch(`${API}/projects/${project.id}`, { data: { plan } });
   await page.goto(`/projects/${project.id}?view=tour&room=bath`);
   await expect(page.getByRole("application", { name: "Rundgang, Bad" })).toBeVisible();
+});
+
+test("walk through a door and back", async ({ page, project }) => {
+  await page.request.patch(`${API}/projects/${project.id}`, { data: { plan: withDoor } });
+  await page.goto(`/projects/${project.id}?view=tour&room=bath`);
+  await expect(page.getByRole("application", { name: "Rundgang, Bad" })).toBeVisible();
+  await page.getByRole("button", { name: "Zu Wohnzimmer" }).click();
+  const living = page.getByRole("application", { name: "Rundgang, Wohnzimmer" });
+  await expect(living).toBeVisible();
+  // Only rooms behind a door are offered.
+  await expect(page.getByRole("button", { name: "Zu Bad" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zu Arbeitszimmer" })).toBeHidden();
+  // One looks into the room, so the door is behind: the arrow key leads back out.
+  await living.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("application", { name: "Rundgang, Bad" })).toBeVisible();
+});
+
+test("with reduced motion one is there at once", async ({ page, project }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.request.patch(`${API}/projects/${project.id}`, { data: { plan: withDoor } });
+  await page.goto(`/projects/${project.id}?view=tour&room=bath`);
+  await page.getByRole("button", { name: "Zu Wohnzimmer" }).click();
+  // The next ways are on offer without any walk in between.
+  await expect(page.getByRole("button", { name: "Zu Bad" })).toBeVisible({ timeout: 1000 });
 });
