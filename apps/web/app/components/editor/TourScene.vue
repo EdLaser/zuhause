@@ -619,8 +619,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <p v-if="!touch && !steeredOnce" class="keys">
-        Gehen mit <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> oder den Pfeiltasten. Zum Umsehen
-        ziehen.
+        Gehen mit <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, umsehen durch Ziehen.
       </p>
       <EditorTourStick
         v-if="touch"
