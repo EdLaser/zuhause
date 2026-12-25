@@ -259,7 +259,7 @@ The toolbar's ToggleGroup: Auswählen, Raum zeichnen, Tür/Fenster, Möbel. Full
 - **Number field:** a stepper of three ruled cells (− value +), with steppers 28px wide and the value centred.
 - **Invalid:** a 2px border plus faint 45° ink hatching, never a red border.
 - **Checkbox:** a 20px square with a 1px ink frame; checked fills an inset ink square (3px paper gap), state by form, not colour.
-- **Select:** the trigger looks like an input; the open list is paper with a 1px ink frame, options divided by Hairline rules, the highlighted option on Render White, the chosen one in 600 weight.
+- **Select:** the trigger looks like an input; the open list is as wide as its trigger, paper with a 1px ink frame, options divided by Hairline rules, the highlighted option on Render White, the chosen one in 600 weight.
 
 ### Verdict Block (signature)
 
@@ -384,7 +384,7 @@ Two columns on desktop, stacked below 900px:
 
 Each row has:
 
-- the piece's block in a 64px ruled square, at the page's shared scale;
+- the piece's block in an 80px ruled square, at the page's shared scale;
 - the shop photo, when there is one;
 - name, W × D × H, and category · source · date in Soft Ink;
 - a ruled "Bearbeiten | Entfernen" pair.

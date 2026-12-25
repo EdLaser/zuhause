@@ -1,4 +1,4 @@
-import { expect, test } from "./support/app.ts";
+import { API, expect, test } from "./support/app.ts";
 
 /** A shop page as the import would read it; the test never contacts a real shop. */
 const product = {
@@ -33,4 +33,36 @@ test("import a shop link into the catalog, correct it and remove it", async ({ p
   await row.getByRole("button", { name: "Entfernen" }).click();
   await row.getByRole("button", { name: "Ja, entfernen" }).click();
   await expect(row).toHaveCount(0);
+});
+
+test("the category list opens under its field, and pieces are drawn in the middle", async ({
+  page,
+}) => {
+  await page.request.post(`${API}/catalog`, {
+    data: {
+      name: "Hocker",
+      dimensions: { width: 400, depth: 400, height: 450 },
+      source: { type: "manual" },
+      category: "seating",
+    },
+  });
+  await page.goto("/catalog");
+
+  const drawing = page.getByRole("listitem").filter({ hasText: "Hocker" }).locator("svg");
+  await expect(drawing).toHaveCSS("padding-bottom", "0px");
+  const frame = (await drawing.locator("..").boundingBox())!;
+  expect((await drawing.boundingBox())!.width).toBeGreaterThan(frame.width - 4);
+
+  const field = page.getByRole("combobox", { name: "Kategorie" });
+  await field.click();
+  const trigger = (await field.boundingBox())!;
+  // The list grows into place while it opens.
+  await expect
+    .poll(async () => {
+      const list = (await page.locator(".akaza-select-content").boundingBox())!;
+      return Math.abs(list.x - trigger.x) + Math.abs(list.width - trigger.width);
+    })
+    .toBeLessThan(2);
+  await page.getByRole("option", { name: "Tische" }).click();
+  await expect(field).toContainText("Tische");
 });
