@@ -88,6 +88,14 @@ const E2E_COVERS: Record<string, string[]> = {
     "packages/core/src/{geometry,look,catalog,openings,plan}.ts",
     "services/api/src/projects/**",
   ],
+  "apps/web/e2e/pwa.spec.ts": [
+    "apps/web/public/**",
+    "apps/web/app/pages/{index,account}.vue",
+    "apps/web/app/pages/projects/**",
+    "apps/web/app/components/{AppUpdate,InstallApp,ProjectEditor}.vue",
+    "apps/web/app/composables/{useAppUpdate,useOnline,usePlanEditor}.ts",
+    "apps/web/app/utils/offline.ts",
+  ],
   "apps/web/e2e/sharing.spec.ts": [
     "apps/web/app/pages/{login,account,index}.vue",
     "apps/web/app/pages/{projects,shared}/**",

@@ -137,7 +137,7 @@ const scaleBar = computed(() => {
   grid-template-columns: minmax(0, 1fr) 25rem;
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas: "bar bar" "stage side";
-  height: 100dvh;
+  height: calc(100dvh - env(safe-area-inset-bottom));
 }
 .bar {
   grid-area: bar;

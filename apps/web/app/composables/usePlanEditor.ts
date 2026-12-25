@@ -59,8 +59,10 @@ export function usePlanEditor(project: Project, shareToken?: string) {
   const readonly = project.role === "viewer";
   const fetchProject = () => (shareToken ? api.getShared(shareToken) : api.getProject(project.id));
 
-  const name = ref(project.name);
-  const history = shallowRef(createHistory<Plan>(project.plan));
+  // Changes that could not be sent last time continue from where they were.
+  const draft = readonly ? undefined : readDraft(project.id);
+  const name = ref(draft?.content.name ?? project.name);
+  const history = shallowRef(createHistory<Plan>(draft?.content.plan ?? project.plan));
   const plan = computed(() => history.value.present);
   const issues = computed(() => placementIssues(plan.value));
   const scan = useScan(project.id, plan, (imageId) =>
@@ -338,7 +340,11 @@ export function usePlanEditor(project: Project, shareToken?: string) {
   // --- persistence -------------------------------------------------------------
   const saveState = ref<SaveState>("saved");
   /** The last state known to be stored; what differs from it is still to be saved. */
-  let stored = { name: project.name, plan: project.plan, revision: project.revision };
+  let stored: StoredProject = draft?.stored ?? {
+    name: project.name,
+    plan: project.plan,
+    revision: project.revision,
+  };
   /** Set while the person has to decide between their own state and this one. */
   let theirs: Project | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -370,9 +376,12 @@ export function usePlanEditor(project: Project, shareToken?: string) {
 
   /** Brings a newer state from the server together with what is not saved yet. */
   function takeOver(newer: Project) {
+    // Without a connection the offline copy may answer, which can be older than what we have.
+    if (newer.revision <= stored.revision) throw new Error("outdated state");
     const merged = mergeProject(stored, content(), newer);
     if (!merged) {
       theirs = newer;
+      keepDraft();
       saveState.value = "conflict";
       return;
     }
@@ -381,6 +390,11 @@ export function usePlanEditor(project: Project, shareToken?: string) {
     show(nothingOwn ? { name: merged.name, plan: newer.plan } : merged);
     // `dirty` compares by identity: the plan on screen is the stored one if nothing differs.
     if (nothingOwn) stored.plan = plan.value;
+  }
+
+  /** Keeps what is not saved on this device, for when the app is closed before it could be sent. */
+  function keepDraft() {
+    if (!readonly && dirty()) writeDraft(project.id, { stored, content: content() });
   }
 
   /** Saves until nothing is left to save, one request at a time. */
@@ -403,9 +417,15 @@ export function usePlanEditor(project: Project, shareToken?: string) {
           takeOver(await fetchProject());
         }
       }
-      if (!theirs) saveState.value = timer ? "unsaved" : "saved";
-    } catch {
+      if (!theirs) {
+        saveState.value = timer ? "unsaved" : "saved";
+        if (!timer) removeDraft(project.id);
+      }
+    } catch (error) {
       saveState.value = "error";
+      // Refused for good (4xx) would be refused again; anything else is tried again later.
+      const status = errorStatus(error);
+      if (!status || status >= 500 || status === 401) keepDraft();
     } finally {
       saving = false;
     }
@@ -435,7 +455,9 @@ export function usePlanEditor(project: Project, shareToken?: string) {
   const idle = () => !saving && !scheduled() && !theirs && !dirty();
   /** Picks up what others changed while there is nothing of one's own to save. */
   async function refresh() {
-    if (document.hidden || !idle()) return;
+    if (document.hidden) return;
+    if (saveState.value === "error") return save();
+    if (!idle()) return;
     try {
       const newer = await fetchProject();
       if (idle() && newer.revision > stored.revision) takeOver(newer);
@@ -447,11 +469,16 @@ export function usePlanEditor(project: Project, shareToken?: string) {
   onMounted(() => {
     refreshTimer = setInterval(() => void refresh(), REFRESH_MS);
     document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", refresh);
+    window.addEventListener("pagehide", keepDraft);
+    if (draft) void save();
   });
 
   onBeforeUnmount(() => {
     clearInterval(refreshTimer);
     document.removeEventListener("visibilitychange", refresh);
+    window.removeEventListener("online", refresh);
+    window.removeEventListener("pagehide", keepDraft);
     if (timer) void save();
   });
 

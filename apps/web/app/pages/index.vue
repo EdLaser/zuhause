@@ -2,6 +2,7 @@
 import { area, type Project } from "@zuhause/core";
 
 const api = useApi();
+const online = useOnline();
 const projects = ref<Project[]>();
 const name = ref("");
 const error = ref<string>();
@@ -11,7 +12,8 @@ onMounted(async () => {
   try {
     projects.value = await api.listProjects();
   } catch {
-    error.value = "Die Projekte konnten nicht geladen werden. Läuft der Server?";
+    error.value =
+      "Die Projekte konnten nicht geladen werden. Prüf deine Verbindung und lade die Seite neu.";
     projects.value = [];
   }
 });
@@ -55,6 +57,9 @@ useHead({ title: "Projekte · zuhause" });
         </Field>
         <Button type="submit" class="primary" :loading="creating">Anlegen</Button>
       </form>
+      <p v-if="!online" class="empty" role="status">
+        Du bist offline und siehst den zuletzt geladenen Stand.
+      </p>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
 
       <ul v-if="projects?.length" class="projects">
@@ -82,6 +87,7 @@ useHead({ title: "Projekte · zuhause" });
       <p v-else-if="projects" class="empty">
         Noch kein Projekt. Leg oben eins an, dann zeichnest du den ersten Raum.
       </p>
+      <InstallApp class="install" dismissible />
     </main>
   </div>
 </template>
@@ -196,6 +202,9 @@ h1 {
     grid-row: 2;
     grid-column: 2;
   }
+}
+.install {
+  margin-top: 2.5rem;
 }
 .empty {
   margin-top: 2.5rem;

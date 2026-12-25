@@ -221,6 +221,28 @@ view is first opened (`/projects/<id>?view=3d` opens it directly).
 - Editor deep links: `/projects/<id>?piece=<id>` or `?room=<id>` select on load,
   `?view=3d` opens the 3D view.
 
+## Installable app (PWA)
+
+`@vite-pwa/nuxt` (options in `apps/web/nuxt.config.ts`) adds the manifest and a service worker.
+Both only work over https (or on localhost), and the worker only exists in production builds:
+`bun run build` and `bun run preview` in `apps/web`, or `CI=1` for the e2e specs.
+
+- **Offline reading:** the app itself is stored on installation. API answers to `GET` requests are
+  asked from the network first; without one, or after 6 s, the last answer is used. PDF import is
+  left out, as it needs the server anyway.
+- **Offline changes** to an opened project stay on the device (`utils/offline.ts`) with the
+  revision they are based on, also when the app is closed. Once there is a connection, they are
+  saved, and merged if someone else changed the project meanwhile. Everything else (new projects,
+  catalog, sharing) needs a connection.
+- **Signing out** removes stored answers and unsaved changes from the device.
+- **Updates:** a new version is downloaded in the background and waits. `AppUpdate.vue` offers it;
+  put off, it stays available on the account page. The app looks for one when it starts, when it
+  comes back to the front, and every hour.
+- **Installing:** `InstallApp.vue` offers the browser's own prompt where there is one, and the
+  steps by hand on iPhone and iPad. Installed apps on iOS keep their own cookies, so people sign in
+  once more there.
+- **Icons** in `public/` are drawn from `icon.svg`; the maskable one has more margin.
+
 ## Web app
 
 Nuxt 4 with `ssr: false`. The editor is fully interactive and gains nothing from

@@ -338,6 +338,14 @@ The signed-in person's name is a cell at the right end and leads to the account 
 
 A paper sheet (max 512px) in a 3px ink frame over the page dimmed with ink at 45%. No shadow, no rounding. Display-face title, sections ruled by 1px ink lines, Schließen at the bottom right. Used for Teilen.
 
+### App Icon
+
+A house in heavy ink lines with a red roof, a yellow and a blue room, on Ground.
+
+### Update Notice and Install Card
+
+The update notice is a paper strip in a 3px ink frame at the bottom centre with "Aktualisieren" (ink) and "Später". The install card is a paper block with a 1px ink rule on Wohnungen (dismissible) and on the account page.
+
 ### Shared Plan
 
 Viewers see the editor without tools, forms and actions: the name with "von …" in the bar, "Nur ansehen" where the save state sits, dimensions as text.

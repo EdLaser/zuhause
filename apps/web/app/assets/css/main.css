@@ -87,6 +87,8 @@
 }
 body {
   margin: 0;
+  /* Installed on a phone, the app reaches under the notch and the home bar. */
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 ::selection {
   background: var(--yellow);

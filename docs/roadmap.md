@@ -12,5 +12,7 @@
    compare looks, and doors and windows in both views. ✅
 6. **Accounts and sharing** — an account per person, links to view a plan or to plan
    together, and changes made at the same time brought together. ✅
-7. **Mobile apps** — wrap the web app for iOS and Android (for example with
+7. **Installable web app (PWA)** — on the home screen, readable offline, with updates
+   offered in the app. ✅
+8. **Mobile apps** — wrap the web app for iOS and Android (for example with
    Capacitor), and later AR placement.

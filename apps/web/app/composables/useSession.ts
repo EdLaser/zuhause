@@ -1,5 +1,8 @@
 /** Personal data of whoever was here before must not show up for the next person. */
-const forget = () => clearNuxtState(["catalog", "catalog-loaded"]);
+async function forget() {
+  clearNuxtState(["catalog", "catalog-loaded"]);
+  await clearOfflineData();
+}
 
 /** Who is signed in. Asked once when the app starts; the session itself is a cookie. */
 export function useSession() {
@@ -11,27 +14,29 @@ export function useSession() {
   async function load(force = false) {
     if (known.value && !force) return;
     user.value = (await api.getSession())?.user;
+    // Signed out elsewhere or expired.
+    if (!user.value) await forget();
     known.value = true;
   }
 
   async function register(input: { name: string; email: string; password: string }) {
     await api.register(input);
-    forget();
+    await forget();
     await load(true);
   }
   async function signIn(input: { email: string; password: string }) {
     await api.signIn(input);
-    forget();
+    await forget();
     await load(true);
   }
   async function signOut() {
     await api.signOut();
-    forget();
+    await forget();
     user.value = undefined;
   }
   async function deleteAccount(password: string) {
     await api.deleteAccount(password);
-    forget();
+    await forget();
     user.value = undefined;
   }
 

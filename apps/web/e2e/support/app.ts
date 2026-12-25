@@ -35,6 +35,14 @@ export async function register(request: APIRequestContext, name: string): Promis
   return account;
 }
 
+export async function signIn(request: APIRequestContext, { email, password }: Account) {
+  const res = await request.post(`${WEB}/api/auth/sign-in/email`, {
+    data: { email, password },
+    headers: { origin: WEB },
+  });
+  expect(res.ok()).toBe(true);
+}
+
 /** Deletes the account signed in on `request` with everything it owns. */
 export async function removeAccount(request: APIRequestContext, { password }: Account) {
   const res = await request.post(`${WEB}/api/auth/delete-user`, {
