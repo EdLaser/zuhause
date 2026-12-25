@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-21T12:05:31+00:00",
+  "generatedAt": "2026-12-25T13:14:35+00:00",
   "title": "Design System: zuhause",
   "extensions": {
     "colorMeta": {
@@ -246,8 +246,24 @@
     ],
     "breakpoints": [
       {
+        "name": "toolbar-tight",
+        "value": "1240px",
+        "purpose": "The editor's toolbar drops Wiederholen; its shortcut stays."
+      },
+      {
+        "name": "catalog",
+        "value": "900px",
+        "purpose": "The catalog page goes from two columns to one."
+      },
+      {
         "name": "phone",
-        "value": "760px"
+        "value": "760px",
+        "purpose": "The editor stacks: toolbar, room switcher, canvas, inspector."
+      },
+      {
+        "name": "phone-pages",
+        "value": "560px",
+        "purpose": "Header and lists of the overview pages."
       }
     ]
   },
@@ -266,7 +282,7 @@
       "refersTo": "button-primary",
       "description": "Dessau Yellow; one per panel (Drehen 90°, Raum zeichnen).",
       "html": "<button class=\"ds-btn ds-btn-primary\">Drehen 90°</button>",
-      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-btn{font:inherit;font-size:.9375rem;font-weight:500;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:0;padding:.5rem .9rem;min-height:2.5rem;cursor:pointer;transition:background-color 150ms ease-out}.ds-btn:hover{background:var(--ground)}.ds-btn:active{background:var(--top-face)}.ds-btn:focus-visible{outline:none;box-shadow:var(--focus)}.ds-btn:disabled{color:#8c8c88;border-color:#a8a8a3;cursor:default}.ds-btn-primary{background:var(--yellow)}.ds-btn-primary:hover{background:#e5b421}.ds-btn-primary:active{background:#d9a917}"
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-btn{font:inherit;font-size:.9375rem;font-weight:500;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:0;padding:.5rem .9rem;min-height:2.5rem;cursor:pointer;transition:background-color 150ms ease-out}.ds-btn:hover{background:var(--ground)}.ds-btn:active{background:var(--top-face)}.ds-btn:focus-visible{outline:none;box-shadow:var(--focus)}.ds-btn:disabled{color:#8c8c88;border-color:#a8a8a3;cursor:default}.ds-btn-primary{background:var(--yellow)}.ds-btn-primary:hover,.ds-btn-primary:active{background:#e5b421}"
     },
     {
       "name": "Ink Button",
@@ -274,15 +290,23 @@
       "refersTo": "button-ink",
       "description": "Ink-filled submit of the add-furniture form.",
       "html": "<button class=\"ds-btn ds-btn-ink\">Ins Zimmer stellen</button>",
-      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-btn{font:inherit;font-size:.9375rem;font-weight:500;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:0;padding:.5rem .9rem;min-height:2.5rem;cursor:pointer;transition:background-color 150ms ease-out}.ds-btn:hover{background:var(--ground)}.ds-btn:active{background:var(--top-face)}.ds-btn:focus-visible{outline:none;box-shadow:var(--focus)}.ds-btn:disabled{color:#8c8c88;border-color:#a8a8a3;cursor:default}.ds-btn-ink{background:var(--ink);color:var(--paper)}.ds-btn-ink:hover{background:#2a2a2a}.ds-btn-ink:active{background:#000}"
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-btn{font:inherit;font-size:.9375rem;font-weight:500;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:0;padding:.5rem .9rem;min-height:2.5rem;cursor:pointer;transition:background-color 150ms ease-out}.ds-btn:hover{background:var(--ground)}.ds-btn:active{background:var(--top-face)}.ds-btn:focus-visible{outline:none;box-shadow:var(--focus)}.ds-btn:disabled{color:#8c8c88;border-color:#a8a8a3;cursor:default}.ds-btn-ink{background:var(--ink);color:var(--paper)}.ds-btn-ink:hover,.ds-btn-ink:active{background:#2a2a2a}"
     },
     {
       "name": "Tool Segments",
       "kind": "nav",
       "refersTo": "tool-segment",
       "description": "Toolbar tools as full-height cells of the bar; the pressed tool fills its cell yellow.",
-      "html": "<div class=\"ds-tools\" role=\"group\" aria-label=\"Werkzeug\"><button class=\"ds-seg\" aria-pressed=\"true\">Auswählen</button><button class=\"ds-seg\" aria-pressed=\"false\">Raum zeichnen</button><button class=\"ds-seg\" aria-pressed=\"false\">Möbel</button></div>",
-      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-tools{display:inline-flex;height:64px;border-bottom:3px solid var(--ink)}.ds-seg{font:inherit;font-size:.9375rem;font-weight:500;color:var(--ink);background:var(--paper);border:0;border-left:1px solid var(--ink);padding:0 1.25rem;height:100%;cursor:pointer}.ds-seg:last-child{border-right:1px solid var(--ink)}.ds-seg:hover:not([aria-pressed=true]){background:var(--ground)}.ds-seg:active{background:var(--top-face)}.ds-seg:focus-visible{outline:none;box-shadow:var(--focus)}.ds-seg[aria-pressed=true]{background:var(--yellow)}"
+      "html": "<div class=\"ds-tools\" role=\"group\" aria-label=\"Werkzeug\"><button class=\"ds-seg\" aria-pressed=\"true\">Auswählen</button><button class=\"ds-seg\" aria-pressed=\"false\">Raum zeichnen</button><button class=\"ds-seg\" aria-pressed=\"false\">Tür, Fenster</button><button class=\"ds-seg\" aria-pressed=\"false\">Möbel</button></div>",
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-tools{display:inline-flex;height:64px;border-bottom:3px solid var(--ink)}.ds-seg{font:inherit;font-size:.9375rem;font-weight:500;color:var(--ink);background:var(--paper);border:0;border-left:1px solid var(--ink);padding:0 1.25rem;height:100%;cursor:pointer}.ds-seg:last-child{border-right:1px solid var(--ink)}.ds-seg:hover:not([aria-pressed=true]){background:var(--ground)}.ds-seg:focus-visible{outline:none;box-shadow:var(--focus)}.ds-seg[aria-pressed=true]{background:var(--yellow)}"
+    },
+    {
+      "name": "Switch",
+      "kind": "nav",
+      "refersTo": "",
+      "description": "Small switch for groupings and, in a larger size, the 2D / 3D / Rundgang views; the pressed cell turns ink, so yellow stays with the active tool.",
+      "html": "<div class=\"ds-switch\" role=\"group\" aria-label=\"Katalog gruppieren nach\"><button class=\"ds-cell\" aria-pressed=\"true\">Shop</button><button class=\"ds-cell\" aria-pressed=\"false\">Kategorie</button></div>",
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-switch{display:inline-flex;border:1px solid var(--ink)}.ds-cell{font:inherit;font-size:.75rem;font-weight:500;color:var(--ink);background:var(--paper);border:0;border-left:1px solid var(--ink);min-height:1.75rem;padding:0 .6rem;cursor:pointer}.ds-cell:first-child{border-left:0}.ds-cell:hover:not([aria-pressed=true]){background:var(--ground)}.ds-cell:focus-visible{outline:none;box-shadow:var(--focus);position:relative}.ds-cell[aria-pressed=true]{background:var(--ink);color:var(--paper)}"
     },
     {
       "name": "Text Input",
@@ -290,39 +314,31 @@
       "refersTo": "input",
       "description": "Square paper field with a field label above.",
       "html": "<label class=\"ds-field\"><span class=\"ds-label\">Name</span><input class=\"ds-input\" placeholder=\"z. B. Sofa\"></label>",
-      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-field{display:flex;flex-direction:column;gap:.25rem}.ds-label{font-size:.8125rem;font-weight:500}.ds-input{font:inherit;font-size:1rem;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:0;padding:.45rem .6rem;min-height:2.5rem}.ds-input::placeholder{color:#77776f}.ds-input:hover{border-width:1px}.ds-input:active{background:var(--paper)}.ds-input:focus-visible{outline:none;box-shadow:var(--focus)}"
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-field{display:flex;flex-direction:column;gap:.25rem}.ds-label{font-size:.8125rem;font-weight:500}.ds-input{font:inherit;font-size:1rem;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:0;padding:.45rem .6rem;min-height:2.5rem}.ds-input::placeholder{color:#77776f}.ds-input:focus-visible{outline:none;box-shadow:var(--focus)}"
     },
     {
       "name": "Number Field",
       "kind": "input",
       "refersTo": "input",
-      "description": "Three ruled cells: − value +, for centimetre dimensions.",
-      "html": "<div class=\"ds-num\"><button class=\"ds-step\" aria-label=\"Weniger\">−</button><input class=\"ds-val\" value=\"228\" aria-label=\"Breite in Zentimetern\"><button class=\"ds-step\" aria-label=\"Mehr\">+</button></div>",
-      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-num{display:inline-flex;width:7rem}.ds-step{flex:0 0 1.75rem;min-height:2.5rem;font:inherit;font-size:1.125rem;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:0;padding:0;cursor:pointer}.ds-step:hover{background:var(--ground)}.ds-step:active{background:var(--top-face)}.ds-step:focus-visible{outline:none;box-shadow:var(--focus)}.ds-val:focus-visible{outline:none;box-shadow:var(--focus)}.ds-val{font:inherit;font-size:1rem;width:100%;min-width:0;text-align:center;border:1px solid var(--ink);border-left:0;border-right:0;border-radius:0;font-variant-numeric:tabular-nums}"
+      "description": "Three ruled cells: − value +, for centimetre dimensions. Tab goes from value to value; the wall lengths have 44px cells on phones.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-label\">Breite (cm)</span><span class=\"ds-num\"><button class=\"ds-step\" tabindex=\"-1\" aria-label=\"Breite verkleinern\">−</button><input class=\"ds-val\" value=\"228\" aria-label=\"Breite in Zentimetern\"><button class=\"ds-step\" tabindex=\"-1\" aria-label=\"Breite vergrößern\">+</button></span></label>",
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-field{display:flex;flex-direction:column;gap:.25rem}.ds-label{font-size:.8125rem;font-weight:500}.ds-num{display:inline-flex;width:7rem}.ds-step{flex:0 0 1.75rem;min-height:2.5rem;font:inherit;font-size:1.125rem;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:0;padding:0;cursor:pointer}.ds-step:hover{background:var(--ground)}.ds-num>:focus-visible{outline:none;box-shadow:var(--focus);position:relative;z-index:1}.ds-val{font:inherit;font-size:1rem;width:100%;min-width:0;text-align:center;border:1px solid var(--ink);border-left:0;border-right:0;border-radius:0;font-variant-numeric:tabular-nums}"
     },
     {
-      "name": "Verdict Block, misfit",
+      "name": "Verdict Block",
       "kind": "custom",
       "refersTo": "verdict-misfit",
-      "description": "Signature: the fit answer with its measurement and one fix.",
-      "html": "<div class=\"ds-verdict\" role=\"status\"><strong>Passt so nicht</strong><span>Überlappt 18 cm mit „Sessel“.</span><span>Rück „Sofa“ 18 cm nach links.</span></div>",
-      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-verdict{display:flex;flex-direction:column;gap:.2rem;padding:.9rem 1rem;background:var(--ink);color:var(--paper);font-size:.9375rem;line-height:1.4}.ds-verdict strong{font-family:Baumans,Comfortaa,sans-serif;font-weight:400;font-size:1.5rem;letter-spacing:.01em;color:var(--yellow)}"
+      "description": "Signature: the fit answer. A misfit is an ink block with its measurement and one fix; a fit is quiet paper with a 3px ink rule.",
+      "html": "<div class=\"ds-verdicts\"><div class=\"ds-verdict\" role=\"status\"><strong>Passt so nicht</strong><span>Überlappt 18 cm mit „Sessel“.</span><span>Rück „Sofa“ 18 cm nach links.</span></div><div class=\"ds-verdict-ok\" role=\"status\"><strong>Passt</strong></div></div>",
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-verdict{display:flex;flex-direction:column;gap:.2rem;padding:.9rem 1rem;background:var(--ink);color:var(--paper);font-size:.9375rem;line-height:1.4}.ds-verdict strong{font-family:Baumans,Comfortaa,sans-serif;font-weight:400;font-size:1.5rem;letter-spacing:.01em;color:var(--yellow)}.ds-verdicts{display:flex;flex-direction:column;gap:.75rem}.ds-verdict-ok{display:flex;flex-direction:column;gap:.2rem;padding:.9rem 1rem;background:var(--paper);border:3px solid var(--ink);font-size:.9375rem}.ds-verdict-ok strong{font-family:Baumans,Comfortaa,sans-serif;font-weight:400;font-size:1.5rem}"
     },
     {
-      "name": "Verdict Block, fit",
-      "kind": "custom",
-      "refersTo": "verdict-fit",
-      "description": "The quiet answer: paper with a 3px ink rule.",
-      "html": "<div class=\"ds-verdict-ok\" role=\"status\"><strong>Passt</strong></div>",
-      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-verdict-ok{display:flex;flex-direction:column;gap:.2rem;padding:.9rem 1rem;background:var(--paper);border:3px solid var(--ink);font-size:.9375rem}.ds-verdict-ok strong{font-family:Baumans,Comfortaa,sans-serif;font-weight:400;font-size:1.5rem}"
-    },
-    {
-      "name": "Furniture Block on a Room Plane",
+      "name": "Furniture Block and Door on a Room Plane",
       "kind": "custom",
       "refersTo": "",
-      "description": "Signature: a white block extruded up-right by height on a flat yellow plane, footprint outlined in ink, wall drawn above.",
-      "html": "<svg class=\"ds-plan\" viewBox=\"0 0 240 150\" role=\"img\" aria-label=\"Sofa im Wohnzimmer\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"150\" class=\"ds-room\"/><polygon points=\"40,110 40,70 52,58 52,98\" class=\"ds-side\"/><polygon points=\"40,110 160,110 172,98 52,98\" class=\"ds-side\"/><polygon points=\"52,58 172,58 172,98 52,98\" class=\"ds-top\"/><rect x=\"40\" y=\"70\" width=\"120\" height=\"40\" class=\"ds-base\"/><rect x=\"0\" y=\"0\" width=\"240\" height=\"150\" class=\"ds-wall\"/></svg>",
-      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-plan{width:240px;height:150px;display:block}.ds-room{fill:var(--yellow)}.ds-side{fill:var(--side);stroke:var(--ink);stroke-width:1}.ds-top{fill:var(--paper);stroke:var(--ink);stroke-width:1.25}.ds-base{fill:none;stroke:var(--ink);stroke-width:1.25}.ds-wall{fill:none;stroke:var(--ink);stroke-width:3}"
+      "description": "Signature: a white block extruded up-right by height on a flat yellow plane, footprint outlined in ink, outer wall drawn above, with a door as a paper gap, leaf and swing.",
+      "html": "<svg class=\"ds-plan\" viewBox=\"0 0 240 150\" role=\"img\" aria-label=\"Sofa und Tür im Wohnzimmer\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"150\" class=\"ds-room\"/><polygon points=\"40,110 40,70 52,58 52,98\" class=\"ds-side\"/><polygon points=\"40,110 160,110 172,98 52,98\" class=\"ds-side\"/><polygon points=\"52,58 172,58 172,98 52,98\" class=\"ds-top\"/><rect x=\"40\" y=\"70\" width=\"120\" height=\"40\" class=\"ds-base\"/><rect x=\"0\" y=\"0\" width=\"240\" height=\"150\" class=\"ds-wall\"/><rect x=\"196\" y=\"0\" width=\"30\" height=\"3\" class=\"ds-gap\"/><path d=\"M196 0V3M226 0V3\" class=\"ds-swing\"/><path d=\"M196 30A30 30 0 0 0 226 0\" class=\"ds-swing\"/><path d=\"M196 0V30\" class=\"ds-leaf\"/></svg>",
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-plan{width:240px;height:150px;display:block}.ds-room{fill:var(--yellow)}.ds-side{fill:var(--side);stroke:var(--ink);stroke-width:1}.ds-top{fill:var(--paper);stroke:var(--ink);stroke-width:1.25}.ds-base{fill:none;stroke:var(--ink);stroke-width:1.25}.ds-wall{fill:none;stroke:var(--ink);stroke-width:6}.ds-gap{fill:var(--paper)}.ds-swing{fill:none;stroke:var(--ink);stroke-width:1.25}.ds-leaf{fill:none;stroke:var(--ink);stroke-width:3}"
     },
     {
       "name": "Toolbar Brand Block",
@@ -330,7 +346,7 @@
       "refersTo": "brand-block",
       "description": "The black brand block that opens the 64px toolbar.",
       "html": "<a class=\"ds-brand\" href=\"#\">zuhause</a>",
-      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-brand{display:inline-flex;align-items:center;height:64px;padding:0 1.5rem;background:var(--ink);color:var(--paper);font-family:Baumans,Comfortaa,sans-serif;font-size:1.625rem;text-decoration:none;letter-spacing:-.01em}.ds-brand:hover{background:#2a2a2a}.ds-brand:active{background:#000}.ds-brand:focus-visible{outline:none;box-shadow:var(--focus)}"
+      "css": ":host{--ground:#f4f4f1;--paper:#fff;--ink:#111;--ink-soft:#4a4a47;--yellow:#f2c230;--blue:#2c5aa0;--red:#d8342a;--grey:#b9b9b4;--side:#cfcfca;--top-face:#e6e6e1;--focus:0 0 0 3px #f2c230,0 0 0 4px #111;font-family:Comfortaa,system-ui,sans-serif;color:#111}.ds-brand{display:inline-flex;align-items:center;height:64px;padding:0 1.5rem;background:var(--ink);color:var(--paper);font-family:Baumans,Comfortaa,sans-serif;font-size:1.625rem;text-decoration:none;letter-spacing:-.01em}.ds-brand:focus-visible{outline:none;box-shadow:var(--focus)}"
     }
   ],
   "narrative": {
@@ -391,8 +407,13 @@
       "**Don't** put an eyebrow or kicker label above a heading.",
       "**Don't** use a blue selection halo, grey room fills or a property-sheet layout. Those are the category defaults this world rejects.",
       "**Don't** use Unicode glyphs or emoji as icons; name the action in words.",
-      "**Don't** let labels, dimension lines or controls cross the walls they measure, or sit on furniture; leave a label out rather than collide.",
+      "**Don't** let labels, dimension lines or controls cross the walls they measure, or sit on furniture (a piece's own size on its own top is the exception); leave a label out rather than collide.",
       "**Don't** fill more than the active tool and one primary action with yellow in a view."
     ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "8eacbbe79ccbfad58bccd709007665164bc512e9597f9d2d2bb6c1f56ca91535"
   }
 }
