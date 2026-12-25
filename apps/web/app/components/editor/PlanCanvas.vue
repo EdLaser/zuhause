@@ -212,6 +212,7 @@ function onPointerDown(e: PointerEvent) {
   const id = target?.dataset.id;
   if (kind === "furniture" && id) {
     selection.value = { kind: "furniture", id };
+    if (editor.readonly) return startPan(e);
     const item = plan.value.furniture.find((f) => f.id === id)!;
     drag = {
       kind: "furniture",
@@ -224,6 +225,7 @@ function onPointerDown(e: PointerEvent) {
   }
   if (kind === "opening" && id) {
     selection.value = { kind: "opening", id };
+    if (editor.readonly) return startPan(e);
     const opening = plan.value.openings!.find((o) => o.id === id)!;
     drag = { kind: "opening", opening, start: screenPoint(e), moved: false, before: plan.value };
     return;
@@ -417,6 +419,7 @@ function onKeyDown(e: KeyboardEvent) {
   if ((tool.value === "opening" || SCAN_TOOLS.includes(tool.value)) && e.key === "Escape")
     return (tool.value = "select");
   if (e.key === "Escape") return (selection.value = undefined);
+  if (editor.readonly) return;
   if (e.key === "Delete" || e.key === "Backspace") return editor.deleteSelected();
   if (key === "r" && !mod) return editor.rotateSelected(e.shiftKey ? -90 : 90);
   if (key === "d" && !mod) return (tool.value = "room");

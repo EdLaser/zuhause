@@ -90,7 +90,7 @@ async function confirm() {
   try {
     const canvas = rotateCanvas(rendered, turns.value);
     const blob = await encodeScan(canvas, source.value.lineDrawing);
-    const { id } = await api.uploadPlanImage(editor.projectId, blob);
+    const { id } = await api.uploadPlanImage(editor.project.id, blob);
     editor.placeUnderlay({ imageId: id, width: canvas.width, height: canvas.height });
     measure.value = [];
     cancel();

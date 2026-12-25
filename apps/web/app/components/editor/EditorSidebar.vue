@@ -14,11 +14,12 @@ const {
   tool,
   unseen,
   view,
+  readonly,
 } = editor;
 
 // --- add furniture -------------------------------------------------------------------
 const catalog = useCatalog();
-onMounted(() => void catalog.load());
+onMounted(() => void (readonly || catalog.load()));
 const catalogNote = ref<string>();
 
 /** Places a piece in the view's centre and, if asked, keeps it in the personal catalog. */
@@ -175,7 +176,7 @@ watch(tool, async (t, before) => {
 
 <template>
   <aside class="sidebar">
-    <section v-if="view === '3d'" class="sec" aria-labelledby="look-title">
+    <section v-if="view === '3d' && !readonly" class="sec" aria-labelledby="look-title">
       <h2 id="look-title" class="sec-title">Stil und Material</h2>
       <EditorLookPanel />
     </section>
@@ -192,7 +193,12 @@ watch(tool, async (t, before) => {
         :invalid="!verdict.fits"
       />
 
-      <div class="dims">
+      <p v-if="readonly" class="meta">
+        {{ mmToCm(selectedFurniture.dimensions.width) }} ×
+        {{ mmToCm(selectedFurniture.dimensions.depth) }} ×
+        {{ mmToCm(selectedFurniture.dimensions.height) }} cm (Breite × Tiefe × Höhe)
+      </p>
+      <div v-else class="dims">
         <Field
           v-for="dim in ['width', 'depth', 'height'] as Dim[]"
           :key="dim"
@@ -221,7 +227,7 @@ watch(tool, async (t, before) => {
         <span v-if="verdict.suggestion">{{ verdict.suggestion }}</span>
       </div>
 
-      <div class="strip">
+      <div v-if="!readonly" class="strip">
         <Button class="primary" title="Drehen (R)" @click="editor.rotateSelected(90)"
           >Drehen 90°</Button
         >
@@ -230,7 +236,7 @@ watch(tool, async (t, before) => {
         <Button title="Entfernen (Entf)" @click="editor.deleteSelected()">Entfernen</Button>
       </div>
 
-      <Field label="Name" class="rename">
+      <Field v-if="!readonly" label="Name" class="rename">
         <Input
           :model-value="selectedFurniture.name"
           @change="rename(($event.target as HTMLInputElement).value)"
@@ -245,9 +251,9 @@ watch(tool, async (t, before) => {
       </p>
       <div class="strip">
         <Button @click="editor.fitRoom(selectedRoom.id)">Raum einpassen</Button>
-        <Button @click="editor.deleteSelected()">Raum entfernen</Button>
+        <Button v-if="!readonly" @click="editor.deleteSelected()">Raum entfernen</Button>
       </div>
-      <Field label="Name">
+      <Field v-if="!readonly" label="Name">
         <Input
           :model-value="selectedRoom.name"
           @change="renameRoom(($event.target as HTMLInputElement).value)"
@@ -255,7 +261,7 @@ watch(tool, async (t, before) => {
       </Field>
     </section>
 
-    <section v-else-if="selectedOpening" class="sec" aria-labelledby="opening-title">
+    <section v-else-if="selectedOpening && !readonly" class="sec" aria-labelledby="opening-title">
       <EditorOpeningInspector :opening="selectedOpening" />
     </section>
 
@@ -355,6 +361,7 @@ watch(tool, async (t, before) => {
     </section>
 
     <section
+      v-if="!readonly"
       ref="scanSection"
       class="sec"
       :class="{ raised: SCAN_TOOLS.includes(tool) || scan.pending.value }"
@@ -365,6 +372,7 @@ watch(tool, async (t, before) => {
     </section>
 
     <section
+      v-if="!readonly"
       ref="addSection"
       class="sec add"
       :class="{ raised: tool === 'furniture' }"

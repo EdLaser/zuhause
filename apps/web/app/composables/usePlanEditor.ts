@@ -8,7 +8,9 @@ import {
   replaceOpening,
   containsPoint,
   addRoom,
+  mergeProject,
   placementIssues,
+  sameContent,
   planBounds,
   removeFurniture,
   removeRoom,
@@ -21,6 +23,7 @@ import {
   type Plan,
   type Point,
   type Project,
+  type ProjectContent,
   type Room,
   type StyleId,
   type Underlay,
@@ -32,9 +35,11 @@ import type { InjectionKey } from "vue";
 export type Tool = "select" | "room" | "opening" | "furniture" | "measure" | "detect" | "align";
 export const SCAN_TOOLS: readonly Tool[] = ["measure", "detect", "align"];
 export type Selection = { kind: "furniture" | "room" | "opening"; id: string } | undefined;
-export type SaveState = "saved" | "saving" | "unsaved" | "error";
+export type SaveState = "saved" | "saving" | "unsaved" | "error" | "conflict";
 
 const AUTOSAVE_DELAY_MS = 600;
+/** How often an open project looks for changes by the others. */
+const REFRESH_MS = 10_000;
 const newId = () => crypto.randomUUID();
 /**
  * Screen space kept clear when fitting. Desktop: hint and 2D/3D switch at the top, scale bar and zoom along the
@@ -45,15 +50,22 @@ const fitInsets = (size: { width: number }) =>
     ? { top: 52, right: 12, bottom: 36, left: 12 }
     : { top: 76, right: 32, bottom: 76, left: 32 };
 
-/** State and actions of the floor plan editor for one project. */
-export function usePlanEditor(project: Project) {
+/**
+ * State and actions of the floor plan editor for one project. With the token of a share link the
+ * project is shown without an account; viewers can look around but change nothing.
+ */
+export function usePlanEditor(project: Project, shareToken?: string) {
   const api = useApi();
+  const readonly = project.role === "viewer";
+  const fetchProject = () => (shareToken ? api.getShared(shareToken) : api.getProject(project.id));
 
   const name = ref(project.name);
   const history = shallowRef(createHistory<Plan>(project.plan));
   const plan = computed(() => history.value.present);
   const issues = computed(() => placementIssues(plan.value));
-  const scan = useScan(project.id, plan);
+  const scan = useScan(project.id, plan, (imageId) =>
+    shareToken ? api.getSharedImage(shareToken, imageId) : api.getPlanImage(project.id, imageId),
+  );
 
   const tool = ref<Tool>("select");
   const selection = ref<Selection>();
@@ -79,9 +91,14 @@ export function usePlanEditor(project: Project) {
   );
 
   // --- history -------------------------------------------------------------
-  const apply = (next: Plan) => (history.value = push(history.value, next));
+  // Every change goes through these two, so this is where viewers are kept from changing things.
+  const apply = (next: Plan) => {
+    if (!readonly) history.value = push(history.value, next);
+  };
   /** Shows an intermediate state (e.g. while dragging) without an undo step. */
-  const preview = (next: Plan) => (history.value = replace(history.value, next));
+  const preview = (next: Plan) => {
+    if (!readonly) history.value = replace(history.value, next);
+  };
   /** Turns everything since `before` into a single undo step. */
   function commitFrom(before: Plan) {
     const h = history.value;
@@ -320,39 +337,127 @@ export function usePlanEditor(project: Project) {
 
   // --- persistence -------------------------------------------------------------
   const saveState = ref<SaveState>("saved");
+  /** The last state known to be stored; what differs from it is still to be saved. */
+  let stored = { name: project.name, plan: project.plan, revision: project.revision };
+  /** Set while the person has to decide between their own state and this one. */
+  let theirs: Project | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let saving = false;
+  const scheduled = () => timer !== undefined;
 
+  const content = (): ProjectContent => ({
+    name: name.value.trim() || stored.name,
+    plan: plan.value,
+  });
+  const dirty = () => {
+    const now = content();
+    return now.plan !== stored.plan || now.name !== stored.name;
+  };
+
+  /** Shows a state from the server. Undo starts afresh: older steps lack the others' changes. */
+  function show(next: ProjectContent) {
+    if (next.name !== content().name) name.value = next.name;
+    if (sameContent(next.plan, plan.value)) return;
+    history.value = createHistory(next.plan);
+    const s = selection.value;
+    const items = {
+      furniture: next.plan.furniture,
+      room: next.plan.rooms,
+      opening: next.plan.openings,
+    };
+    if (s && !items[s.kind]?.some((i) => i.id === s.id)) selection.value = undefined;
+  }
+
+  /** Brings a newer state from the server together with what is not saved yet. */
+  function takeOver(newer: Project) {
+    const merged = mergeProject(stored, content(), newer);
+    if (!merged) {
+      theirs = newer;
+      saveState.value = "conflict";
+      return;
+    }
+    const nothingOwn = sameContent(merged.plan, newer.plan);
+    stored = { name: newer.name, plan: newer.plan, revision: newer.revision };
+    show(nothingOwn ? { name: merged.name, plan: newer.plan } : merged);
+    // `dirty` compares by identity: the plan on screen is the stored one if nothing differs.
+    if (nothingOwn) stored.plan = plan.value;
+  }
+
+  /** Saves until nothing is left to save, one request at a time. */
   async function save() {
+    clearTimeout(timer);
+    timer = undefined;
+    if (readonly || saving || theirs) return;
+    saving = true;
     saveState.value = "saving";
     try {
-      await api.updateProject(project.id, {
-        name: name.value.trim() || project.name,
-        plan: plan.value,
-      });
-      saveState.value = timer ? "unsaved" : "saved";
+      while (dirty() && !scheduled() && !theirs) {
+        const sent = content();
+        try {
+          // oxlint-disable-next-line no-await-in-loop -- each save builds on the one before
+          const saved = await api.updateProject(project.id, { ...sent, revision: stored.revision });
+          stored = { ...sent, revision: saved.revision };
+        } catch (error) {
+          if (errorStatus(error) !== 409) throw error;
+          // oxlint-disable-next-line no-await-in-loop -- see above
+          takeOver(await fetchProject());
+        }
+      }
+      if (!theirs) saveState.value = timer ? "unsaved" : "saved";
     } catch {
       saveState.value = "error";
+    } finally {
+      saving = false;
     }
   }
 
+  /** The person's decision when both sides changed the same thing. */
+  function resolveConflict(keep: "mine" | "theirs") {
+    const newer = theirs;
+    if (!newer) return;
+    theirs = undefined;
+    stored = { name: newer.name, plan: newer.plan, revision: newer.revision };
+    if (keep === "theirs") {
+      show(newer);
+      stored.plan = plan.value;
+    }
+    void save();
+  }
+
   watch([plan, name], () => {
+    if (readonly || theirs || !dirty()) return;
     saveState.value = "unsaved";
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      timer = undefined;
-      void save();
-    }, AUTOSAVE_DELAY_MS);
+    timer = setTimeout(() => void save(), AUTOSAVE_DELAY_MS);
+  });
+
+  /** Nothing of one's own is waiting to be saved. */
+  const idle = () => !saving && !scheduled() && !theirs && !dirty();
+  /** Picks up what others changed while there is nothing of one's own to save. */
+  async function refresh() {
+    if (document.hidden || !idle()) return;
+    try {
+      const newer = await fetchProject();
+      if (idle() && newer.revision > stored.revision) takeOver(newer);
+    } catch {
+      // Offline or no longer shared: the next save says so.
+    }
+  }
+  let refreshTimer: ReturnType<typeof setInterval> | undefined;
+  onMounted(() => {
+    refreshTimer = setInterval(() => void refresh(), REFRESH_MS);
+    document.addEventListener("visibilitychange", refresh);
   });
 
   onBeforeUnmount(() => {
-    if (timer) {
-      clearTimeout(timer);
-      void save();
-    }
+    clearInterval(refreshTimer);
+    document.removeEventListener("visibilitychange", refresh);
+    if (timer) void save();
   });
 
   return {
-    projectId: project.id,
+    project,
+    readonly,
     name,
     plan,
     issues,
@@ -398,6 +503,7 @@ export function usePlanEditor(project: Project) {
     unseen,
     markSeen,
     save,
+    resolveConflict,
   };
 }
 

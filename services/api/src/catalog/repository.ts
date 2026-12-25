@@ -1,13 +1,14 @@
 import type { CatalogItem, CreateCatalogItem, UpdateCatalogItem } from "@zuhause/core";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { catalogItems } from "../db/schema.ts";
 
+/** Each person has a catalog of their own; nobody else's pieces are ever found. */
 export interface CatalogRepository {
-  list(): Promise<CatalogItem[]>;
-  create(input: CreateCatalogItem): Promise<CatalogItem>;
-  update(id: string, input: UpdateCatalogItem): Promise<CatalogItem | undefined>;
-  remove(id: string): Promise<boolean>;
+  list(userId: string): Promise<CatalogItem[]>;
+  create(input: CreateCatalogItem, userId: string): Promise<CatalogItem>;
+  update(id: string, input: UpdateCatalogItem, userId: string): Promise<CatalogItem | undefined>;
+  remove(id: string, userId: string): Promise<boolean>;
 }
 
 type Row = typeof catalogItems.$inferSelect;
@@ -24,29 +25,33 @@ const toItem = (row: Row): CatalogItem => ({
 
 export function drizzleCatalogRepository(db: Db): CatalogRepository {
   return {
-    async list() {
-      const rows = await db.select().from(catalogItems).orderBy(desc(catalogItems.createdAt));
+    async list(userId) {
+      const rows = await db
+        .select()
+        .from(catalogItems)
+        .where(eq(catalogItems.ownerId, userId))
+        .orderBy(desc(catalogItems.createdAt));
       return rows.map(toItem);
     },
-    async create(input) {
+    async create(input, userId) {
       const [row] = await db
         .insert(catalogItems)
-        .values({ ...input, image: input.image ?? null })
+        .values({ ...input, image: input.image ?? null, ownerId: userId })
         .returning();
       return toItem(row!);
     },
-    async update(id, input) {
+    async update(id, input, userId) {
       const [row] = await db
         .update(catalogItems)
         .set(input)
-        .where(eq(catalogItems.id, id))
+        .where(and(eq(catalogItems.id, id), eq(catalogItems.ownerId, userId)))
         .returning();
       return row && toItem(row);
     },
-    async remove(id) {
+    async remove(id, userId) {
       const rows = await db
         .delete(catalogItems)
-        .where(eq(catalogItems.id, id))
+        .where(and(eq(catalogItems.id, id), eq(catalogItems.ownerId, userId)))
         .returning({ id: catalogItems.id });
       return rows.length > 0;
     },
@@ -55,30 +60,35 @@ export function drizzleCatalogRepository(db: Db): CatalogRepository {
 
 /** In-memory implementation for tests and for running without a database. */
 export function memoryCatalogRepository(): CatalogRepository {
-  const store = new Map<string, CatalogItem>();
+  const store = new Map<string, { item: CatalogItem; ownerId: string }>();
+  const own = (id: string, userId: string) => {
+    const entry = store.get(id);
+    return entry?.ownerId === userId ? entry : undefined;
+  };
   return {
-    async list() {
-      return [...store.values()].toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
+    async list(userId) {
+      return [...store.values()]
+        .flatMap((e) => (e.ownerId === userId ? e.item : []))
+        .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
-    async create(input) {
+    async create(input, userId) {
       const item: CatalogItem = {
         ...input,
         category: input.category ?? "other",
         id: crypto.randomUUID(),
         createdAt: new Date().toISOString(),
       };
-      store.set(item.id, item);
+      store.set(item.id, { item, ownerId: userId });
       return item;
     },
-    async update(id, input) {
-      const existing = store.get(id);
-      if (!existing) return undefined;
-      const updated = { ...existing, ...input };
-      store.set(id, updated);
-      return updated;
+    async update(id, input, userId) {
+      const entry = own(id, userId);
+      if (!entry) return undefined;
+      entry.item = { ...entry.item, ...input };
+      return entry.item;
     },
-    async remove(id) {
-      return store.delete(id);
+    async remove(id, userId) {
+      return own(id, userId) !== undefined && store.delete(id);
     },
   };
 }

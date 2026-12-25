@@ -71,6 +71,7 @@ useHead({ title: "Projekte · zuhause" });
             </span>
             <strong>{{ p.name }}</strong>
             <span class="meta"
+              ><template v-if="p.owner">Geteilt von {{ p.owner }} · </template
               >{{ p.plan.rooms.length }} Räume · {{ sqm(p) }} m² ·
               {{ p.plan.furniture.length }} Möbel</span
             >

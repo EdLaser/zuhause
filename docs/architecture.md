@@ -63,6 +63,46 @@ under `projects/<project>/images/<image>`, behind the `BlobStore` interface in
 The API serves images itself (`GET /api/projects/<id>/images/<image>`), so the
 bucket stays private. Deleting a project deletes its images from the store.
 
+## Accounts
+
+People register with name, e-mail address and password. [Better Auth](https://better-auth.com)
+serves `/api/auth/*` (`services/api/src/auth/auth.ts`) and keeps `users`, `sessions`,
+`accounts` (password hashes) and `verifications` in Postgres.
+
+- The session is an `HttpOnly`, `SameSite=Lax` cookie. Sign-in requests are only accepted from
+  `WEB_URL`, which is also the only origin CORS allows.
+- `AUTH_SECRET` signs the cookies. It has a default for development; with
+  `NODE_ENV=production` the API does not start without a real one.
+- With `NODE_ENV=production`, sign-in attempts are limited per IP address, read from
+  `X-Forwarded-For`. Run the API behind a proxy that sets this header itself; without it all
+  visitors share one limit.
+- No e-mail is sent yet, so addresses are not verified and a forgotten password cannot be reset.
+- Everything under `/api/projects`, `/api/catalog` and `/api/imports` needs a session
+  (`requireUser`). The repositories take the person asking and find nothing they may not see, so
+  other people's projects answer 404.
+- Projects and catalog pieces from before there were accounts have no owner. The first person to
+  register gets them (`adopt.ts`): register yourself before opening an instance to others.
+- Deleting an account deletes its projects, images and catalog.
+
+## Sharing
+
+The owner shares a project by link (`project_links`, one per role, with a random token):
+
+- **Ansehen** (`viewer`): `/shared/<token>` shows the plan read-only, without an account.
+- **Mitplanen** (`editor`): the same address invites to join. Whoever accepts, signed in, becomes
+  a member (`project_members`) and finds the project among their own.
+
+Editors change the plan and its name; only the owner deletes the project, manages links and
+removes members. Switching a link off ends it for good, a new one gets a new token. People who
+already joined stay until removed.
+
+**Changes at the same time:** `Project.revision` goes up with every change, and a change names the
+revision it is based on. If the project has moved on, the API answers 409 and the editor merges
+its own changes with the newer state (`mergeProject` in `@zuhause/core`): by room, piece and
+opening, and for rooms and pieces by field. Only when both changed the same thing does the person
+choose which state to keep. An open project also looks for newer states every 10 seconds. Taking
+in someone else's changes starts the undo history afresh, because older steps lack them.
+
 ## Shop import and catalog
 
 `POST /api/imports` takes a product page URL. The API fetches the page and reads
@@ -91,8 +131,7 @@ principle. Run the API with outbound traffic limited to the public internet as a
 second line of defence.
 
 Imported or measured pieces can be kept in the personal catalog
-(`/api/catalog`, table `catalog_items`). There are no accounts yet, so the
-catalog is shared by everyone using the instance. The web app manages it on
+(`/api/catalog`, table `catalog_items`); every person has their own. The web app manages it on
 `/catalog`: import by link, add own measurements, edit, remove, search, and
 group by shop or by category. The editor's Möbel tool shows the same catalog
 for placing pieces.

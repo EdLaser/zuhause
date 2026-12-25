@@ -1,5 +1,9 @@
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createApp } from "./app.ts";
+import { adoptUnowned } from "./auth/adopt.ts";
+import { createAuth } from "./auth/auth.ts";
 import { createDb } from "./db/client.ts";
+import * as schema from "./db/schema.ts";
 import { env } from "./env.ts";
 import { drizzleCatalogRepository } from "./catalog/repository.ts";
 import { drizzleImageRepository } from "./images/repository.ts";
@@ -17,10 +21,25 @@ const imageStore = env.S3_BUCKET
       secretAccessKey: env.S3_SECRET_ACCESS_KEY,
     })
   : fileBlobStore(env.IMAGE_DIR);
+const projects = drizzleProjectRepository(db);
+const images = drizzleImageRepository(db, imageStore);
+const auth = createAuth({
+  database: drizzleAdapter(db, { provider: "pg", schema, usePlural: true }),
+  secret: env.AUTH_SECRET,
+  webUrl: env.WEB_URL,
+  onRegistered: (user) => adoptUnowned(db, user),
+  // The rows go with the account; the image files have to be deleted separately.
+  beforeDelete: async (user) => {
+    const ids = await projects.owned(user.id);
+    await Promise.all(ids.map((id) => images.removeAll(id)));
+  },
+});
 const app = createApp({
-  projects: drizzleProjectRepository(db),
+  auth,
+  webUrl: env.WEB_URL,
+  projects,
   catalog: drizzleCatalogRepository(db),
-  images: drizzleImageRepository(db, imageStore),
+  images,
   fetchPage: (url) => fetchPage(url),
 });
 

@@ -47,12 +47,14 @@ const E2E_EVERYTHING = [
   "apps/web/playwright.config.ts",
   "apps/web/app/app.vue",
   "apps/web/app/assets/**",
-  "apps/web/app/composables/useApi.ts",
+  "apps/web/app/composables/{useApi,useSession}.ts",
+  "apps/web/app/middleware/**",
   "apps/web/e2e/support/**",
   "packages/core/src/schema.ts",
   "packages/core/src/index.ts",
   "services/api/src/{app,index,env}.ts",
   "services/api/src/db/**",
+  "services/api/src/auth/**",
   "services/api/drizzle/**",
 ];
 
@@ -85,6 +87,16 @@ const E2E_COVERS: Record<string, string[]> = {
     "apps/web/app/utils/{camera,furniture-parts,materials,plan-scene,planes,units}.ts",
     "packages/core/src/{geometry,look,catalog,openings,plan}.ts",
     "services/api/src/projects/**",
+  ],
+  "apps/web/e2e/sharing.spec.ts": [
+    "apps/web/app/pages/{login,account,index}.vue",
+    "apps/web/app/pages/{projects,shared}/**",
+    "apps/web/app/components/{AppHeader,ProjectEditor}.vue",
+    "apps/web/app/components/editor/{ShareDialog,EditorSidebar,EditorToolbar,PlanCanvas}.vue",
+    "apps/web/app/composables/usePlanEditor.ts",
+    "apps/web/app/utils/next-path.ts",
+    "packages/core/src/merge.ts",
+    "services/api/src/{projects,sharing}/**",
   ],
   "apps/web/e2e/catalog.spec.ts": [
     "apps/web/app/pages/catalog.vue",

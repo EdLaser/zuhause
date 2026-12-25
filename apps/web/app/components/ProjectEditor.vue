@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Project } from "@zuhause/core";
 
-const props = defineProps<{ project: Project }>();
-const editor = usePlanEditor(props.project);
+const props = defineProps<{ project: Project; shareToken?: string }>();
+const editor = usePlanEditor(props.project, props.shareToken);
 provide(PlanEditorKey, editor);
 const { plan, selection, viewport, tool, view } = editor;
 
@@ -80,9 +80,26 @@ const scaleBar = computed(() => {
         aria-label="Ansicht"
         class="view-switch switch"
       />
+      <div v-if="editor.saveState.value === 'conflict'" class="notice" role="alert">
+        <h2 class="display">Ihr habt dasselbe geändert.</h2>
+        <p>
+          Jemand hat gleichzeitig etwas geändert, woran du auch gearbeitet hast. Welcher Stand soll
+          gelten?
+        </p>
+        <div class="start-actions">
+          <Button class="primary" @click="editor.resolveConflict('theirs')"
+            >Neuen Stand laden</Button
+          >
+          <Button @click="editor.resolveConflict('mine')">Meinen Stand behalten</Button>
+        </div>
+      </div>
       <div
-        v-if="
-          !plan.rooms.length && !plan.underlay && tool === 'select' && !editor.scan.pending.value
+        v-else-if="
+          !editor.readonly &&
+          !plan.rooms.length &&
+          !plan.underlay &&
+          tool === 'select' &&
+          !editor.scan.pending.value
         "
         class="start"
       >
@@ -165,7 +182,8 @@ const scaleBar = computed(() => {
 .angles :deep(.akaza-button + .akaza-button) {
   border-left: 0;
 }
-.start {
+.start,
+.notice {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -179,7 +197,11 @@ const scaleBar = computed(() => {
   background: var(--paper);
   border: var(--rule-heavy);
 }
-.start h2 {
+.notice {
+  width: min(29rem, calc(100% - 3rem));
+}
+.start h2,
+.notice h2 {
   margin: 0;
   font-size: 1.875rem;
   line-height: 1.15;
@@ -191,7 +213,8 @@ const scaleBar = computed(() => {
 .start-actions :deep(.akaza-button) {
   margin: 0 -1px -1px 0;
 }
-.start p {
+.start p,
+.notice p {
   margin: 0;
   font-size: 0.9375rem;
   color: var(--ink-soft);

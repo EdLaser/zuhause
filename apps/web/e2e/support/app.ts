@@ -1,7 +1,14 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
 
 /** The API the web app talks to, for setting up and cleaning up test data directly. */
 export const API = "http://localhost:3000/api";
+const WEB = "http://localhost:3001";
+
+interface Account {
+  name: string;
+  email: string;
+  password: string;
+}
 
 interface Project {
   id: string;
@@ -13,18 +20,50 @@ interface Project {
   };
 }
 
+/** Registers someone new; the browser context of `request` is signed in as them afterwards. */
+export async function register(request: APIRequestContext, name: string): Promise<Account> {
+  const account = {
+    name,
+    email: `e2e-${crypto.randomUUID()}@example.com`,
+    password: "nur-fuer-die-tests",
+  };
+  const res = await request.post(`${WEB}/api/auth/sign-up/email`, {
+    data: account,
+    headers: { origin: WEB },
+  });
+  expect(res.ok()).toBe(true);
+  return account;
+}
+
+/** Deletes the account signed in on `request` with everything it owns. */
+export async function removeAccount(request: APIRequestContext, { password }: Account) {
+  const res = await request.post(`${WEB}/api/auth/delete-user`, {
+    data: { password },
+    headers: { origin: WEB },
+  });
+  expect(res.ok()).toBe(true);
+}
+
 /**
- * Tests get a fresh project of their own (`project`), deleted again afterwards together with
- * its uploaded images, so tests run in parallel and leave no data behind.
+ * Tests are signed in with an account of their own (`account`), deleted again afterwards with
+ * everything it owns, so they run in parallel and leave no data behind. `project` is a fresh
+ * project of that account (`account` is always set up first).
  */
-export const test = base.extend<{ project: Project }>({
-  project: async ({ request }, use, info) => {
-    const res = await request.post(`${API}/projects`, {
+export const test = base.extend<{ account: Account; project: Project }>({
+  account: [
+    async ({ context }, use) => {
+      const account = await register(context.request, "Anna");
+      await use(account);
+      await removeAccount(context.request, account);
+    },
+    { auto: true },
+  ],
+  project: async ({ context }, use, info) => {
+    const res = await context.request.post(`${API}/projects`, {
       data: { name: `E2E ${info.title}`.slice(0, 200) },
     });
     const project = (await res.json()) as Project;
     await use(project);
-    await request.delete(`${API}/projects/${project.id}`);
   },
 });
 export { expect };

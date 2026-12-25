@@ -29,6 +29,13 @@
       "when": 1797854281387,
       "tag": "0003_fine_quasimodo",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798188617437,
+      "tag": "0004_cool_fat_cobra",
+      "breakpoints": true
     }
   ]
 }

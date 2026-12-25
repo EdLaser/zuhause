@@ -332,6 +332,20 @@ The personal catalog sits above the standard sizes. A small two-cell switch, "Na
 
 The overview pages (Wohnungen, Katalog) share a 64px paper bar on a 3px ink rule. It holds the black brand block and the two places as full-height cells ruled by 1px ink lines. The current place is underlined 3px in ink, not filled yellow, because yellow marks tools and actions, not location.
 
+The signed-in person's name is a cell at the right end and leads to the account page. Signed out, only the brand block remains.
+
+### Dialog
+
+A paper sheet (max 512px) in a 3px ink frame over the page dimmed with ink at 45%. No shadow, no rounding. Display-face title, sections ruled by 1px ink lines, Schließen at the bottom right. Used for Teilen.
+
+### Shared Plan
+
+Viewers see the editor without tools, forms and actions: the name with "von …" in the bar, "Nur ansehen" where the save state sits, dimensions as text.
+
+### Conflict Card
+
+When two people changed the same thing, a card like the empty-plan start card asks which state counts, and the save state reads "Nicht gespeichert".
+
 ### Catalog Page
 
 Two columns on desktop, stacked below 900px:

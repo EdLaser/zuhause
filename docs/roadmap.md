@@ -10,6 +10,7 @@
    walls, and calibrate the scale from one known length. ✅
 5. **3D view** — three.js view of the same plan, with materials and styles to
    compare looks, and doors and windows in both views. ✅
-6. **Accounts and sharing.**
+6. **Accounts and sharing** — an account per person, links to view a plan or to plan
+   together, and changes made at the same time brought together. ✅
 7. **Mobile apps** — wrap the web app for iOS and Android (for example with
    Capacitor), and later AR placement.

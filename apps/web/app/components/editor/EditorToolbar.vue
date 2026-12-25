@@ -2,7 +2,8 @@
 import type { Tool } from "~/composables/usePlanEditor";
 
 const editor = useEditor();
-const { tool, saveState, canUndo, canRedo, name } = editor;
+const { tool, saveState, canUndo, canRedo, name, project, readonly } = editor;
+const sharing = ref(false);
 
 // Phones get shorter tool labels so the tools and Rückgängig fit one row.
 const narrow = ref(false);
@@ -33,6 +34,7 @@ const saveLabel = computed(
       saving: "Speichert …",
       unsaved: "Ungespeichert",
       error: "Speichern fehlgeschlagen",
+      conflict: "Nicht gespeichert",
     })[saveState.value],
 );
 </script>
@@ -40,8 +42,12 @@ const saveLabel = computed(
 <template>
   <header class="toolbar">
     <NuxtLink to="/" class="brand display" aria-label="zuhause, alle Projekte">zuhause</NuxtLink>
-    <Input v-model="name" class="project-name" aria-label="Projektname" />
-    <div class="cells">
+    <p v-if="readonly" class="shared-name">
+      <strong>{{ name }}</strong>
+      <span v-if="project.owner">von {{ project.owner }}</span>
+    </p>
+    <Input v-else v-model="name" class="project-name" aria-label="Projektname" />
+    <div v-if="!readonly" class="cells">
       <ToggleGroup
         v-model="toolModel"
         :options="tools"
@@ -58,7 +64,14 @@ const saveLabel = computed(
         >
       </div>
     </div>
-    <span class="save" :class="saveState" role="status">{{ saveLabel }}</span>
+    <span v-if="readonly" class="save">Nur ansehen</span>
+    <template v-else>
+      <span class="save" :class="saveState" role="status">{{ saveLabel }}</span>
+      <Button class="share" @click="sharing = true">{{
+        project.role === "owner" ? "Teilen" : "Geteilt"
+      }}</Button>
+      <EditorShareDialog v-model="sharing" />
+    </template>
   </header>
 </template>
 
@@ -121,6 +134,30 @@ const saveLabel = computed(
 .cells {
   flex: none;
 }
+.shared-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  gap: 0 0.75rem;
+  flex: 1;
+  min-width: 0;
+  margin: 0 1.25rem;
+}
+.shared-name strong {
+  font-weight: 600;
+}
+.shared-name span {
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+.toolbar :deep(.share) {
+  flex: none;
+  min-height: 0;
+  padding: 0 1.25rem;
+  border: 0;
+  border-left: var(--rule-thin);
+}
 /* Undo stays; redo keeps its shortcut when the bar gets tight. */
 @media (max-width: 1240px) {
   .history .redo {
@@ -135,7 +172,8 @@ const saveLabel = computed(
   color: var(--ink-soft);
   white-space: nowrap;
 }
-.save.error {
+.save.error,
+.save.conflict {
   color: var(--ink);
   font-weight: 600;
   text-decoration: underline double;
@@ -157,6 +195,11 @@ const saveLabel = computed(
   .save {
     order: 1;
     padding: 0 0.75rem 0 0;
+    font-size: 0.8125rem;
+  }
+  .toolbar :deep(.share) {
+    order: 1;
+    padding: 0 0.9rem;
     font-size: 0.8125rem;
   }
   /* Row two: the tools and Rückgängig as equal ruled cells across the full width. */

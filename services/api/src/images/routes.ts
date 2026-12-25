@@ -1,7 +1,9 @@
 import type { UnderlayMime } from "@zuhause/core";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
+import type { UserEnv } from "../auth/middleware.ts";
+import type { ProjectRepository } from "../projects/repository.ts";
 import type { ImageRepository } from "./repository.ts";
 
 /** The web app downsizes scans before uploading; this leaves room for a detailed PNG. */
@@ -24,9 +26,28 @@ export function sniffImage(data: Uint8Array): UnderlayMime | undefined {
   return undefined;
 }
 
+/** Answers with a stored image; whether the person may see the project is checked before. */
+export async function sendImage(
+  c: Context,
+  repo: ImageRepository,
+  projectId: string,
+  imageParam: string,
+) {
+  const imageId = Id.safeParse(imageParam);
+  const image = imageId.success ? await repo.get(projectId, imageId.data) : undefined;
+  if (!image) return c.json({ error: "Image not found" }, 404);
+  return c.body(image.data as Uint8Array<ArrayBuffer>, 200, {
+    "content-type": image.mime,
+    // An image id never changes its bytes.
+    "cache-control": "private, max-age=31536000, immutable",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'",
+  });
+}
+
 /** Floor plan images of a project: upload as the raw request body, read back by id. */
-export function imageRoutes(repo: ImageRepository) {
-  return new Hono()
+export function imageRoutes(repo: ImageRepository, projects: ProjectRepository) {
+  return new Hono<UserEnv>()
     .post(
       "/:projectId/images",
       bodyLimit({
@@ -35,28 +56,19 @@ export function imageRoutes(repo: ImageRepository) {
       }),
       async (c) => {
         const projectId = Id.safeParse(c.req.param("projectId"));
-        if (!projectId.success) return c.json({ error: "Project not found" }, 404);
+        if (!projectId.success || !(await projects.get(projectId.data, c.get("user").id)))
+          return c.json({ error: "Project not found" }, 404);
         const data = new Uint8Array(await c.req.arrayBuffer());
         const mime = sniffImage(data);
         if (!mime) return c.json({ error: "unsupported-type" }, 415);
         const id = await repo.create(projectId.data, { mime, data });
-        return id ? c.json({ id }, 201) : c.json({ error: "Project not found" }, 404);
+        return c.json({ id }, 201);
       },
     )
     .get("/:projectId/images/:imageId", async (c) => {
       const projectId = Id.safeParse(c.req.param("projectId"));
-      const imageId = Id.safeParse(c.req.param("imageId"));
-      const image =
-        projectId.success && imageId.success
-          ? await repo.get(projectId.data, imageId.data)
-          : undefined;
-      if (!image) return c.json({ error: "Image not found" }, 404);
-      return c.body(image.data as Uint8Array<ArrayBuffer>, 200, {
-        "content-type": image.mime,
-        // An image id never changes its bytes.
-        "cache-control": "private, max-age=31536000, immutable",
-        "x-content-type-options": "nosniff",
-        "content-security-policy": "default-src 'none'",
-      });
+      if (!projectId.success || !(await projects.get(projectId.data, c.get("user").id)))
+        return c.json({ error: "Image not found" }, 404);
+      return sendImage(c, repo, projectId.data, c.req.param("imageId"));
     });
 }
