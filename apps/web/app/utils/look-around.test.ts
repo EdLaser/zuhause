@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   dragGaze,
+  eyeHeight,
   gazeDirection,
   headingTo,
   MIN_FOV,
@@ -39,6 +40,12 @@ describe("looking around", () => {
   test("angles take the short way round", () => {
     expect(wrapAngle(350 * DEG)).toBeCloseTo(-10 * DEG);
     expect(wrapAngle(-190 * DEG)).toBeCloseTo(170 * DEG);
+  });
+
+  test("eyes are a little below the top of the head, and lower where one has to duck", () => {
+    expect(eyeHeight(1700, 2500)).toBeCloseTo(1598);
+    expect(eyeHeight(1100, 2500)).toBeLessThan(1100);
+    expect(eyeHeight(2000, 1000)).toBe(900);
   });
 
   test("zooming stays within limits", () => {
