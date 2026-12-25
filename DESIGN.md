@@ -211,7 +211,7 @@ The editor is a full-height grid: a 64px toolbar on a 3px ink rule, the canvas f
 - **Inspector order:** selected piece or room, then the furniture table scoped to the focused room, then the rooms list, then the add-furniture form. The Möbel tool raises the add form to the top.
 - **Spacing rhythm:** 4px inside field stacks, 8px between grouped controls, 12px between items in a section, 24px horizontal section padding (20px top, 24px bottom). Sections are divided by 1px ink rules.
 - **Canvas overlays:** scale bar bottom-left, zoom group bottom-right, drawing hint top-left, all 24px from the edges. Fitting the plan keeps them clear (insets 56 top, 32 sides, 76 bottom).
-- **Breakpoint 760px:** the layout stacks as toolbar, room switcher, canvas, then the inspector at 42% of the height. On the phone the inspector leads with name (and a room's size), verdict and actions, its actions and wall lengths have 44px targets, the block drawing is hidden, the zoom group moves top-right and the fit insets shrink to 52 top, 12 sides, 36 bottom.
+- **Breakpoint 760px:** the layout stacks as toolbar, room switcher, canvas, then the inspector at 42% of the height. On the phone the inspector leads with name (and a room's size), verdict and actions, its actions and wall lengths have 44px targets, the block drawing is hidden, the zoom group moves top-right and the fit insets shrink to 52 top, 12 sides, 36 bottom. While a wall's length is typed and the keyboard is open, only the room (upper 45%, 24px clear all round) and its lengths fill what the keyboard leaves; afterwards the plan stands where it was.
 
 ## Elevation & Depth
 

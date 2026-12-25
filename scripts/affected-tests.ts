@@ -96,6 +96,13 @@ const E2E_COVERS: Record<string, string[]> = {
     "packages/core/src/{geometry,openings,plan}.ts",
     "services/api/src/projects/**",
   ],
+  "apps/web/e2e/keyboard-strip.spec.ts": [
+    "apps/web/app/pages/projects/**",
+    "apps/web/app/components/ProjectEditor.vue",
+    "apps/web/app/components/editor/{EditorSidebar,PlanCanvas,RoomSize,WallLengthField}.vue",
+    "apps/web/app/composables/{useKeyboardStrip,usePlanEditor}.ts",
+    "apps/web/app/utils/viewport.ts",
+  ],
   "apps/web/e2e/room-size.spec.ts": [
     "apps/web/app/pages/projects/**",
     "apps/web/app/components/ProjectEditor.vue",

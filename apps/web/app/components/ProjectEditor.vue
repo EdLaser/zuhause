@@ -5,6 +5,8 @@ import type { PlanView } from "~/composables/usePlanEditor";
 const props = defineProps<{ project: Project; shareToken?: string }>();
 const editor = usePlanEditor(props.project, props.shareToken);
 provide(PlanEditorKey, editor);
+/** What the keyboard leaves of the screen while a wall's length is typed. */
+const strip = useKeyboardStrip(editor);
 const { plan, selection, selectedFurniture, viewport, tool, view, showMeasurements } = editor;
 
 const viewOptions: { value: PlanView; label: string }[] = [
@@ -58,7 +60,11 @@ const scaleBar = computed(() => {
 </script>
 
 <template>
-  <div class="editor" :class="{ touring: view === 'tour' && !selectedFurniture }">
+  <div
+    class="editor"
+    :class="{ touring: view === 'tour' && !selectedFurniture, typing: strip }"
+    :style="strip && { '--strip-top': `${strip.top}px`, '--strip-height': `${strip.height}px` }"
+  >
     <EditorToolbar class="bar" />
     <nav v-if="plan.rooms.length" class="room-switch" aria-label="Räume">
       <button
@@ -359,6 +365,26 @@ const scaleBar = computed(() => {
     width: 0.75rem;
     height: 0.75rem;
     border: 1px solid var(--ink);
+  }
+}
+/* A length typed with the keyboard open: only the room and its lengths in what is left. */
+.editor.typing {
+  position: fixed;
+  top: var(--strip-top);
+  right: 0;
+  left: 0;
+  height: var(--strip-height);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "stage side";
+}
+.typing :is(.bar, .room-switch, .corner, .view-switch, .scale) {
+  display: none;
+}
+@media (max-width: 600px) {
+  .editor.typing {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 45% minmax(0, 1fr);
+    grid-template-areas: "stage" "side";
   }
 }
 </style>

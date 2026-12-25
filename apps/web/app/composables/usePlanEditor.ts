@@ -305,9 +305,19 @@ export function usePlanEditor(project: Project, shareToken?: string) {
     viewport.value = zoomAt(viewport.value, c, factor);
   }
 
+  /** Moves the plan so that a room fills the canvas, with only `margin` pixels around it. */
+  function frameRoom(room: Room | undefined, margin = 24) {
+    if (room) showRoom(room, { top: margin, right: margin, bottom: margin, left: margin });
+  }
+
   function fitRoom(id: string) {
     const room = plan.value.rooms.find((r) => r.id === id);
     if (!room) return;
+    showRoom(room, fitInsets(canvasSize.value));
+    selection.value = { kind: "room", id };
+  }
+
+  function showRoom(room: Room, insets: ReturnType<typeof fitInsets>) {
     const xs = room.outline.map((p) => p.x);
     const ys = room.outline.map((p) => p.y);
     viewport.value = fitBounds(
@@ -316,9 +326,8 @@ export function usePlanEditor(project: Project, shareToken?: string) {
         max: { x: Math.max(...xs), y: Math.max(...ys) },
       },
       canvasSize.value,
-      fitInsets(canvasSize.value),
+      insets,
     );
-    selection.value = { kind: "room", id };
   }
 
   function fitView() {
@@ -560,6 +569,7 @@ export function usePlanEditor(project: Project, shareToken?: string) {
     deleteSelected,
     fitView,
     fitRoom,
+    frameRoom,
     zoomBy,
     unseen,
     markSeen,
