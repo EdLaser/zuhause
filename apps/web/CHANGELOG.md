@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/EdLaser/zuhause/compare/web-v0.3.0...web-v0.4.0) (2026-12-25)
+
+
+### Features
+
+* **core:** work out where one can stand and walk in a plan ([#23](https://github.com/EdLaser/zuhause/issues/23)) ([5df995b](https://github.com/EdLaser/zuhause/commit/5df995ba989d3284d96ae02b2a403d756fd3cfd7ffdd22a4f0b9ca73bd4675b7))
+* **web:** look around the planned rooms at eye level ([#24](https://github.com/EdLaser/zuhause/issues/24)) ([827055a](https://github.com/EdLaser/zuhause/commit/827055a5bc6449e34a14446e6d9e7bc603b230f328af1f739765d3efe3b8b9ba))
+* **web:** share a link that opens the room tour ([#29](https://github.com/EdLaser/zuhause/issues/29)) ([dce5cf1](https://github.com/EdLaser/zuhause/commit/dce5cf1c100071b778eb68f4491a79d1fb5dc936c3414ff03af2205047129c6a))
+* **web:** show a map with position and view in the room tour ([#28](https://github.com/EdLaser/zuhause/issues/28)) ([1ef7bf0](https://github.com/EdLaser/zuhause/commit/1ef7bf00889e4287fe701933b752fa258bcfe33085356c4bd93965a641256bea))
+* **web:** walk freely through the rooms with joystick or keyboard ([#30](https://github.com/EdLaser/zuhause/issues/30)) ([d5cf58e](https://github.com/EdLaser/zuhause/commit/d5cf58e41f1114cc04cd89155ea30cc7410eed93c0de3745414653c54a3eebf1))
+* **web:** walk through the planned rooms from spot to spot ([#27](https://github.com/EdLaser/zuhause/issues/27)) ([cca0ef0](https://github.com/EdLaser/zuhause/commit/cca0ef08e398112a64a6bdb7b955ecce985fd9d3ed21f6839d2479e7dbc059cb))
+
 ## [0.3.0](https://github.com/EdLaser/zuhause/compare/web-v0.2.0...web-v0.3.0) (2026-12-25)
 
 
