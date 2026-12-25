@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0](https://github.com/EdLaser/zuhause/compare/core-v0.4.0...core-v0.5.0) (2026-12-25)
+
+
+### Features
+
+* add own colours for furniture and colour palettes ([#32](https://github.com/EdLaser/zuhause/issues/32)) ([81559d1](https://github.com/EdLaser/zuhause/commit/81559d1a06d2e3522b7d11e22d9a573bf12c0216fe751aa10bb08f6c841acdf5))
+* **web:** change a room's size after drawing it ([#33](https://github.com/EdLaser/zuhause/issues/33)) ([120a1ba](https://github.com/EdLaser/zuhause/commit/120a1baa1fe9c79121aaa96ed8924e51219ef449c02402e3cca917bde566b6b0))
+* **web:** set the person's height and walk smoothly between rooms ([#38](https://github.com/EdLaser/zuhause/issues/38)) ([d2857d8](https://github.com/EdLaser/zuhause/commit/d2857d85446b0847b67384984c880cfb52c8968a5aefe571edcda9340c52236a))
+
 ## [0.4.0](https://github.com/EdLaser/zuhause/compare/core-v0.3.0...core-v0.4.0) (2026-12-25)
 
 
