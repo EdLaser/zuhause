@@ -6,6 +6,9 @@ import {
   footprint,
   tourRoute,
   tourStops,
+  clearLine,
+  walkBy,
+  walkSpace,
   type Point,
   type Room,
   type TourStop,
@@ -24,6 +27,7 @@ import {
 } from "~/utils/look-around";
 import { buildPlanScene, type Hit, type PlanScene } from "~/utils/plan-scene";
 import { createSceneStage, type SceneStage } from "~/utils/scene-stage";
+import { createSteering, isWalkingKey, stride } from "~/utils/steering";
 import {
   ease,
   nearestStop,
@@ -37,8 +41,9 @@ import {
 } from "~/utils/walk";
 
 /**
- * The room tour: standing in the planned rooms at eye level, looking around, and walking from
- * spot to spot. Where the spots are follows from the plan (`tourStops`).
+ * The room tour: standing in the planned rooms at eye level, looking around, and walking: freely
+ * with the keyboard or a joystick as far as walls and furniture allow (`walkSpace`), or with a click
+ * to spots that follow from the plan (`tourStops`).
  */
 const editor = useEditor();
 const { plan, selection, issues, focusPoint, tool, readonly } = editor;
@@ -61,7 +66,14 @@ const fov = computed(() => zoomFov(naturalFov(size.value.width / size.value.heig
 
 const stops = computed(() => tourStops(plan.value));
 const stopId = ref<string>();
+/** The stop one stands on or, after walking freely, the nearest one. */
 const stop = computed(() => stops.value.find((s) => s.id === stopId.value));
+const space = computed(() => walkSpace(plan.value));
+/** Whether one stands beside the stops, having walked freely. */
+const offStop = () => {
+  const at = stop.value?.position;
+  return !at || Math.hypot(at.x - position.value.x, at.y - position.value.y) > 1;
+};
 /** The room one is in; in a doorway, the one left or entered last. */
 const room = computed(
   () =>
@@ -83,8 +95,7 @@ const viewAngle = computed(
 function standIn(target: Room) {
   const from = overlook(stops.value, target, middleOf(target));
   if (!from) return;
-  walk = undefined;
-  walking.value = false;
+  halt();
   stopId.value = from.id;
   position.value = from.position;
   // Slightly down, where the furniture stands.
@@ -97,6 +108,8 @@ interface Walk {
   length: number;
   /** On longer or sideways ways one looks where one is going; else the gaze stays. */
   turning: boolean;
+  /** Ends on the current stop, not just somewhere on the floor. */
+  toStop: boolean;
   /** Entering another room, one looks into it at the end. */
   arrive?: number;
   /** Millimetres walked so far. */
@@ -106,35 +119,55 @@ interface Walk {
 }
 let walk: Walk | undefined;
 const walking = ref(false);
+function halt() {
+  walk = undefined;
+  walking.value = false;
+}
 /** Seconds after which about two thirds of a turn are made. */
 const TURN_TIME = 0.35;
 
 /** Goes to another stop, on foot where doors lead there. False when there is no way. */
 function goTo(target: TourStop, turn = false): boolean {
+  const free = walk ? !walk.toStop : offStop();
+  if (free) {
+    halt();
+    settle();
+  }
   const route = stopId.value && tourRoute(stops.value, stopId.value, target.id);
   if (!route) return false;
   // In the middle of a walk the new way starts where the current one ends.
   const now = walk ? restOfPath(walk.path, walk.along) : [position.value];
-  const path = [...now, ...route.path.slice(1)];
-  const length = pathLength(path);
+  // From beside the stops one joins the route as late as there is a clear line to it.
+  const joined = free
+    ? route.path.findLastIndex((p) => clearLine(space.value, position.value, p))
+    : 1;
+  const path = [...now, ...route.path.slice(Math.max(0, joined))];
   const entered = target.room === stop.value?.room ? undefined : roomOf(target);
   const arrive = entered && headingTo(target.position, viewInto(entered, target));
   stopId.value = target.id;
+  follow(path, { toStop: true, turning: turn || route.stops.length > 2, arrive });
+  return true;
+}
+
+/** Walks along a path, or is at its end at once when motion is to be reduced. */
+function follow(
+  path: Point[],
+  { toStop, turning, arrive }: Pick<Walk, "toStop" | "turning" | "arrive">,
+) {
+  const length = pathLength(path);
+  const end = path.at(-1)!;
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const turning = turn || route.stops.length > 2;
   if (still || !stage || length < 1) {
-    walk = undefined;
-    walking.value = false;
     const before = path.at(-2);
-    const yaw = arrive ?? (turning && before && headingTo(before, target.position));
+    const yaw = arrive ?? (turning && before && headingTo(before, end));
     if (typeof yaw === "number") gaze.value = { ...gaze.value, yaw };
-    position.value = target.position;
+    position.value = end;
+    arrived();
   } else {
-    walk = { path, length, turning, arrive, along: 0 };
+    walk = { path, length, toStop, turning, arrive, along: 0 };
     walking.value = true;
     stage.requestDraw();
   }
-  return true;
 }
 
 /** Moves on to where one is at the time `now` (ms). */
@@ -154,8 +187,99 @@ function advance(now: number) {
   const off = goal === undefined ? 0 : wrapAngle(goal - gaze.value.yaw);
   if (off) gaze.value = turnGaze(gaze.value, off * (1 - Math.exp(-passed / TURN_TIME)), 0);
   if (t < 1 || Math.abs(off) > 0.02) return stage?.requestDraw();
+  arrived();
+}
+function arrived() {
+  halt();
+  if (offStop()) settle();
+}
+
+// --- walking freely ----------------------------------------------------------------------------
+const steering = createSteering();
+/** Time of the last frame at the controls (ms), while they are in use. */
+let steered: number | undefined;
+/** Longest time one frame may stand for, so nobody leaps after a stutter. */
+const MAX_FRAME = 0.1;
+/** The keys are explained until they were used once. */
+const steeredOnce = ref(false);
+
+function steer() {
+  steeredOnce.value = true;
+  if (steered === undefined) stage?.requestDraw();
+}
+/** Moves on as the controls say at the time `now` (ms). */
+function advanceFreely(now: number) {
+  const wish = steering.read(performance.now());
+  if (!wish) {
+    if (steered !== undefined && !walk) arrived();
+    steered = undefined;
+    return;
+  }
+  // Whoever takes the controls is no longer led.
   walk = undefined;
-  walking.value = false;
+  const moving = !!(wish.forward || wish.sideways);
+  if (walking.value && !moving) arrived();
+  walking.value = moving;
+  const seconds = Math.min(MAX_FRAME, (now - (steered ?? now - 16)) / 1000);
+  steered = now;
+  const { by, turn } = stride(wish, gaze.value.yaw, seconds);
+  if (turn) gaze.value = turnGaze(gaze.value, turn, 0);
+  if (moving) position.value = walkBy(space.value, position.value, by);
+  stage?.requestDraw();
+}
+
+/** Finds the stop to go on from after walking freely: the nearest one in a clear line. */
+function settle() {
+  const inside = plan.value.rooms.find((r) => containsPoint(r.outline, position.value))?.id;
+  const reachable = stops.value.filter((s) => clearLine(space.value, position.value, s.position));
+  const next =
+    nearestStop(reachable, position.value, inside) ??
+    nearestStop(reachable, position.value) ??
+    nearestStop(stops.value, position.value, inside);
+  if (next) stopId.value = next.id;
+}
+
+/** Joystick for fingers; a mouse has the keyboard next to it. */
+const touch = ref(false);
+const listening = new AbortController();
+onMounted(() => {
+  const { signal } = listening;
+  const coarse = window.matchMedia("(any-pointer: coarse)");
+  touch.value = coarse.matches;
+  coarse.addEventListener("change", () => (touch.value = coarse.matches), { signal });
+  // Before the plan's own shortcuts, where D draws a room.
+  window.addEventListener("keydown", onWalkingKey, { signal, capture: true });
+  window.addEventListener(
+    "keyup",
+    (e) => {
+      steering.release(e.code);
+      if (e.key === "Shift") steering.setFast(false);
+    },
+    { signal, capture: true },
+  );
+  window.addEventListener("blur", steering.letGo, { signal });
+});
+onBeforeUnmount(() => listening.abort());
+
+function onWalkingKey(e: KeyboardEvent) {
+  if (e.key === "Shift") steering.setFast(true);
+  if (!isWalkingKey(e.code) || e.metaKey || e.ctrlKey || e.altKey) return;
+  const target = e.target as HTMLElement;
+  if (
+    target.closest(
+      "input, textarea, select, [contenteditable], [role=dialog], [role=combobox], [role=listbox]",
+    )
+  )
+    return;
+  if (e.code.startsWith("Arrow")) {
+    // Arrows belong to the control in focus, and move a selected piece as on the plan.
+    const own = target === canvas.value || target === document.body;
+    if (!own || editor.selectedFurniture.value) return;
+  }
+  e.preventDefault();
+  e.stopPropagation();
+  steering.press(e.code, performance.now(), e.shiftKey);
+  steer();
 }
 
 /** Goes to a room: on foot when doors lead there, otherwise one is there at once. */
@@ -185,7 +309,7 @@ const doorless = computed(
 );
 const hintClosed = ref(false);
 
-/** One step in a direction, if a stop lies there. */
+/** Goes to the next stop in a direction, if there is one. */
 function stepTowards(yaw: number) {
   const next = !walking.value && stop.value && stopTowards(stops.value, stop.value, yaw);
   if (next) goTo(next);
@@ -214,7 +338,10 @@ const markers = computed<Marker[]>(() => {
   const { width, height } = size.value;
   const slope = Math.tan((fov.value * Math.PI) / 360);
   const halfView = viewAngle.value / 2;
-  const placed = here.links.flatMap((link) => {
+  const [dx, dy] = [here.position.x - position.value.x, here.position.y - position.value.y];
+  const beside = Math.hypot(dx, dy) > 800;
+  const ways = beside ? [{ to: here.id, via: [] }, ...here.links] : here.links;
+  const placed = ways.flatMap((link) => {
     const target = stops.value.find((s) => s.id === link.to);
     const behind = plan.value.rooms.find((r) => r.id === target?.room);
     if (!target || !behind) return [];
@@ -230,7 +357,7 @@ const markers = computed<Marker[]>(() => {
   const inView = placed.filter((m) => Math.abs(m.aside) < halfView * 0.95);
   // What is out of view is signposted: every door, and other spots in the room if none shows.
   const stuck = inView.every((m) => m.name);
-  const beside = placed
+  const signed = placed
     .filter((m) => !inView.includes(m) && (m.name || stuck))
     .toSorted((m, n) => Math.abs(m.aside) - Math.abs(n.aside));
 
@@ -257,7 +384,7 @@ const markers = computed<Marker[]>(() => {
     };
   });
   const atEdge = (["left", "right"] as const).flatMap((side) =>
-    beside
+    signed
       .filter((m) => m.aside < 0 === (side === "left"))
       .map(({ target, name, label }, i): Marker => ({
         target,
@@ -314,6 +441,7 @@ const marked = computed(() =>
 
 function draw(now: number) {
   if (!stage) return;
+  advanceFreely(now);
   advance(now);
   built ??= buildPlanScene(plan.value, {
     style: plan.value.style ?? DEFAULT_STYLE,
@@ -347,8 +475,7 @@ watch(plan, () => {
   const inside = plan.value.rooms.find((r) => containsPoint(r.outline, position.value));
   const nearest = nearestStop(stops.value, position.value, inside?.id);
   if (!nearest) return;
-  walk = undefined;
-  walking.value = false;
+  halt();
   stopId.value = nearest.id;
   const blocked = plan.value.furniture.some((f) => containsPoint(footprint(f), position.value));
   if (blocked || !inside) position.value = nearest.position;
@@ -417,6 +544,9 @@ function pick(e: PointerEvent) {
   const door = stop.value.links.find((l) => hit.kind === "opening" && l.opening === hit.id);
   const p = { x: first.point.x / M, y: first.point.z / M };
   const onFloor = hit.kind === "room" && first.point.y < 0.01;
+  // Any free spot on the floor in sight will do, not only the marked ones.
+  if (onFloor && clearLine(space.value, position.value, p))
+    return follow([position.value, p], { toStop: false, turning: false });
   const target = door
     ? stops.value.find((s) => s.id === door.to)
     : onFloor && nearestStop(stops.value, p, hit.id);
@@ -424,21 +554,8 @@ function pick(e: PointerEvent) {
   else if (!target) stepTowards(headingTo(position.value, p));
 }
 
-/** Arrow keys turn and walk, unless a piece is selected: then they move it, as on the plan. */
 function onKeyDown(e: KeyboardEvent) {
-  const step = Math.PI / 24;
-  const { yaw } = gaze.value;
-  const moves: Record<string, () => void> = {
-    ArrowLeft: () => (gaze.value = turnGaze(gaze.value, -step, 0)),
-    ArrowRight: () => (gaze.value = turnGaze(gaze.value, step, 0)),
-    ArrowUp: () => stepTowards(yaw),
-    ArrowDown: () => stepTowards(yaw + Math.PI),
-  };
-  const move = moves[e.key];
-  if (move && !editor.selectedFurniture.value) {
-    e.preventDefault();
-    move();
-  } else if (e.key === "+") zoomBy(1.25);
+  if (e.key === "+") zoomBy(1.25);
   else if (e.key === "-") zoomBy(1 / 1.25);
 }
 
@@ -501,6 +618,20 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
+      <p v-if="!touch && !steeredOnce" class="keys">
+        Gehen mit <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> oder den Pfeiltasten. Zum Umsehen
+        ziehen.
+      </p>
+      <EditorTourStick
+        v-if="touch"
+        class="stick"
+        @push="
+          (to) => {
+            steering.push(to);
+            steer();
+          }
+        "
+      />
       <EditorTourMap
         v-if="plan.rooms.length > 1"
         class="map"
@@ -661,6 +792,36 @@ canvas:focus-visible {
   left: 1.5rem;
   bottom: 1.25rem;
 }
+.stick {
+  position: absolute;
+  z-index: 1002;
+  right: 1.5rem;
+  /* Above the zoom group. */
+  bottom: 4.75rem;
+}
+.keys {
+  position: absolute;
+  z-index: 1001;
+  left: 50%;
+  bottom: 1.25rem;
+  translate: -50% 0;
+  max-width: calc(100% - 33rem);
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  background: var(--paper);
+  border: var(--rule-thin);
+  font-size: 0.875rem;
+  pointer-events: none;
+}
+.keys kbd {
+  display: inline-block;
+  min-width: 1.4rem;
+  margin-right: 0.2rem;
+  border: var(--rule-thin);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+}
 .caption {
   max-width: 100%;
   padding: 0.3rem 0.6rem;
@@ -677,6 +838,13 @@ canvas:focus-visible {
     top: 4rem;
     left: 0.75rem;
     max-width: 75%;
+  }
+  .stick {
+    right: 0.75rem;
+    bottom: 0.75rem;
+  }
+  .keys {
+    display: none;
   }
   .map {
     left: 0.75rem;

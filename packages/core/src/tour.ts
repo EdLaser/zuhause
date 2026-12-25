@@ -27,7 +27,7 @@ export interface TourStop {
 }
 
 /** Flatter pieces, such as rugs, are walked over. */
-const RUG_HEIGHT = 50;
+export const RUG_HEIGHT = 50;
 /** Taller pieces block the view at eye level. */
 export const EYE_BLOCKING_HEIGHT = 1300;
 
