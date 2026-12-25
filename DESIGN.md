@@ -366,6 +366,17 @@ The sidebar section "Grundriss-Vorlage", raised to the top while a file is being
 
 The canvas hint (top-left, below the zoom group on phones) leads through each tool and reports each recognition with its area and how to take it back.
 
+### 3D View
+
+The plan stood upright, drawn in the same language: ink edges on every solid, walls cut as solid ink sections, render-white ground.
+
+- **2D / 3D switch:** the small two-cell switch, top-right on the canvas (top-left on phones); its pressed half turns ink. "Schräg | Von oben | Augenhöhe" takes the scale bar's place, since perspective has no single scale.
+- **Style "Zeichnung":** room planes in their exact colours and white blocks; height is shown by flat face tones, not light. It is the default.
+- **Styles with materials** (Nordisch, Natur, Klassisch, Industrie) are the one place with light and soft shadows, because materials have to be judged. Material colours are the `--mat-*` properties in `main.css`; they belong to the scene and its swatches, never to the interface.
+- **State** keeps its line form: a piece that does not fit is hatched with a 3px outline of its measured box, the selected piece has the 3px outline alone, the selected room a heavier floor line.
+- **Style cells:** ruled cells with four flat swatches (floor, wall, seating, storage); the chosen cell turns ink.
+- **Comparison:** two halves divided by a 3px ink rule, each captioned in a small ink block; stacked on phones.
+
 ### Slider
 
 A ruled bar like the plan's scale bar: an 8px paper track with a 1px ink frame, filled in ink up to the value, and a square-cornered ink handle with a paper keyline.

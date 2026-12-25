@@ -30,8 +30,8 @@ Bun workspace with its own `package.json`, `tsconfig.json` and the scripts
 - Geometry helpers check whether a piece fits inside a room (`fitsInside`) and
   which pieces overlap (`findCollisions`).
 
-The same model drives the 2D editor now and the three.js 3D view later; 3D only
-adds height and materials on top of the footprint.
+The same model drives the 2D editor and the three.js 3D view; 3D only adds height
+and materials on top of the footprint.
 
 ## Persistence
 
@@ -132,7 +132,32 @@ project in the browser, not part of the plan.
 
 - **2D editor:** SVG. Crisp at any zoom, easy hit-testing, and dimension labels
   are plain text. Furniture is drawn as blocks extruded by their real height.
-- **3D view:** three.js, built from the same `Plan`.
+- **3D view:** three.js, built from the same `Plan`; see below.
+
+## 3D view
+
+`apps/web/app/utils/plan-scene.ts` turns a `Plan` into a three.js scene, in metres
+with y up. The scene is rebuilt when the plan changes and drawn only when
+something changed; there is no running animation loop. three.js is loaded when the
+view is first opened (`/projects/<id>?view=3d` opens it directly).
+
+- **Walls** (`wallPanels` in `@zuhause/core`) stand behind the room outline, so
+  they never cover measured floor. Every room has its own wall face, and only
+  faces turned towards the camera are shown, so one always looks into the rooms.
+  In the overview walls are cut at 1 m, as in a floor plan's section; at eye level
+  they reach the ceiling (`Plan.ceilingHeight`, 2.5 m by default). Doors and
+  windows are not part of the plan yet, so walls are closed.
+- **Furniture** (`furniture-parts.ts`) is built from a few boxes that read as a
+  sofa, table, bed or shelf. The kind is guessed from the name; the parts always
+  fill the measured dimensions exactly. The back is the top edge of the unrotated
+  footprint.
+- **Looks** (`packages/core/src/look.ts`): a style names a floor, a wall colour and
+  furniture materials per category. `Plan.style` picks one; `Room.floor`,
+  `Room.wall` and `FurnitureItem.finish` override it for one room or piece, in
+  every style. Colours and patterns of the materials live in `materials.ts` and
+  `main.css`; patterns are drawn in code at real size.
+- **Comparing** draws the plan twice, in two styles, with one shared camera. Which
+  style is compared is a view setting and not saved.
 
 ## UI components and design
 
@@ -149,7 +174,8 @@ project in the browser, not part of the plan.
 - UI copy is German. Fit verdicts come from `placementIssues` in
   `@zuhause/core`, which measures overlaps and protrusions in millimetres, and
   are phrased by `apps/web/app/utils/verdict.ts`.
-- Editor deep links: `/projects/<id>?piece=<id>` or `?room=<id>` select on load.
+- Editor deep links: `/projects/<id>?piece=<id>` or `?room=<id>` select on load,
+  `?view=3d` opens the 3D view.
 
 ## Web app
 

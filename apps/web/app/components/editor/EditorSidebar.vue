@@ -3,7 +3,7 @@ import { area, containsPoint, guessCategory, type CreateCatalogItem } from "@zuh
 import type { ConfirmedImport } from "../catalog/ImportPreview.vue";
 
 const editor = useEditor();
-const { plan, issues, selectedFurniture, selectedRoom, focusRoom, selection, tool, unseen } =
+const { plan, issues, selectedFurniture, selectedRoom, focusRoom, selection, tool, unseen, view } =
   editor;
 
 // --- add furniture -------------------------------------------------------------------
@@ -165,6 +165,11 @@ watch(tool, async (t, before) => {
 
 <template>
   <aside class="sidebar">
+    <section v-if="view === '3d'" class="sec" aria-labelledby="look-title">
+      <h2 id="look-title" class="sec-title">Stil und Material</h2>
+      <EditorLookPanel />
+    </section>
+
     <section
       v-if="selectedFurniture && verdict"
       class="sec inspector"

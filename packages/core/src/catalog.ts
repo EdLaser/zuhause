@@ -2,7 +2,8 @@ import type { FurnitureCategory } from "./schema.ts";
 
 /**
  * Keywords per category, German and English, checked in this order so that compound words
- * resolve sensibly: "Küchenschrank" is kitchen, "Schlafsofa" a bed, "Schreibtischstuhl" seating.
+ * resolve sensibly: "Küchenschrank" is kitchen, "Schlafsofa" a bed, "Couchtisch" a table,
+ * "Schreibtischstuhl" seating.
  */
 const KEYWORDS: Array<[FurnitureCategory, string[]]> = [
   [
@@ -24,6 +25,7 @@ const KEYWORDS: Array<[FurnitureCategory, string[]]> = [
       "dishwasher",
     ],
   ],
+  ["tables", ["couchtisch", "sofatisch", "couch table", "sofa table"]],
   ["beds", ["bett", "bed", "matratze", "mattress", "schlafsofa", "boxspring"]],
   [
     "seating",

@@ -200,27 +200,39 @@ export interface Segment {
   b: Point;
 }
 
+export interface WallStretch extends Segment {
+  /** Index of the outline the stretch belongs to. */
+  room: number;
+  /** Index of the outline's edge it lies on. */
+  edge: number;
+  /** Another room has a wall on the same line here. */
+  shared: boolean;
+}
+
 /**
- * The outer walls of a set of rooms: every stretch of a room edge that no other room shares.
+ * Every room edge, split into the stretches another room shares and those it does not.
  * Edges count as shared where another room's edge lies on the same line (within `tolerance` mm)
- * and overlaps it, so a wall shared only in part is split into its outer and inner stretches.
+ * and overlaps it.
  */
-export function outerWalls(outlines: readonly (readonly Point[])[], tolerance = 1): Segment[] {
+export function wallStretches(
+  outlines: readonly (readonly Point[])[],
+  tolerance = 1,
+): WallStretch[] {
   const edges = outlines.map((outline) =>
     outline.map((a, i) => ({ a, b: outline[(i + 1) % outline.length]! })),
   );
-  const result: Segment[] = [];
-  edges.forEach((own, roomIndex) => {
-    for (const { a, b } of own) {
+  const result: WallStretch[] = [];
+  edges.forEach((own, room) => {
+    own.forEach(({ a, b }, edge) => {
       const length = Math.hypot(b.x - a.x, b.y - a.y);
-      if (length <= tolerance) continue;
+      if (length <= tolerance) return;
       const u = { x: (b.x - a.x) / length, y: (b.y - a.y) / length };
       const along = (p: Point) => (p.x - a.x) * u.x + (p.y - a.y) * u.y;
       const off = (p: Point) => Math.abs((p.x - a.x) * u.y - (p.y - a.y) * u.x);
 
       const covered: Array<[number, number]> = [];
       edges.forEach((other, otherIndex) => {
-        if (otherIndex === roomIndex) return;
+        if (otherIndex === room) return;
         for (const e of other) {
           if (off(e.a) > tolerance || off(e.b) > tolerance) continue;
           const t0 = Math.max(0, Math.min(along(e.a), along(e.b)));
@@ -231,19 +243,106 @@ export function outerWalls(outlines: readonly (readonly Point[])[], tolerance = 
       covered.sort((p, q) => p[0] - q[0]);
 
       let from = 0;
-      const emit = (t0: number, t1: number) => {
+      const emit = (t0: number, t1: number, shared: boolean) => {
         if (t1 - t0 > tolerance)
           result.push({
+            room,
+            edge,
+            shared,
             a: { x: a.x + u.x * t0, y: a.y + u.y * t0 },
             b: { x: a.x + u.x * t1, y: a.y + u.y * t1 },
           });
       };
       for (const [t0, t1] of covered) {
-        if (t0 > from) emit(from, t0);
+        emit(from, t0, false);
+        emit(Math.max(from, t0), t1, true);
         from = Math.max(from, t1);
       }
-      emit(from, length);
-    }
+      emit(from, length, false);
+    });
   });
   return result;
+}
+
+/** The outer walls of a set of rooms: every stretch of a room edge that no other room shares. */
+export const outerWalls = (outlines: readonly (readonly Point[])[], tolerance = 1): Segment[] =>
+  wallStretches(outlines, tolerance).flatMap(({ a, b, shared }) => (shared ? [] : [{ a, b }]));
+
+/** Thickness drawn for a wall with nothing behind it, in millimetres. Plans only hold inner faces. */
+export const WALL_THICKNESS = 120;
+const SHARED_WALL_THICKNESS = 20;
+
+export interface WallPanel extends WallStretch {
+  /** Unit normal of the wall face, pointing into its room. */
+  inward: Point;
+  /** How far the wall's body reaches out behind its face. */
+  thickness: number;
+  /** How far the body runs on past `a` and `b`, so that bodies close at outside corners. */
+  extend: { a: number; b: number };
+}
+
+/** Distance from `p` along `dir` to the segment, or undefined when the ray misses it. */
+function rayDistance(p: Point, dir: Point, s: Segment): number | undefined {
+  const e = { x: s.b.x - s.a.x, y: s.b.y - s.a.y };
+  const det = e.x * dir.y - e.y * dir.x;
+  if (Math.abs(det) < EPSILON) return undefined;
+  const w = { x: s.a.x - p.x, y: s.a.y - p.y };
+  const distance = (e.x * w.y - e.y * w.x) / det;
+  const at = (dir.x * w.y - dir.y * w.x) / det;
+  return distance > 0 && at >= 0 && at <= 1 ? distance : undefined;
+}
+
+/**
+ * The walls of a set of rooms as solids for the 3D view. A wall stands behind its room's outline,
+ * so measured floor area is never covered. Where another room follows closely (a scanned plan
+ * keeps the gap between inner faces), both walls meet in the middle of the gap.
+ */
+export function wallPanels(outlines: readonly (readonly Point[])[]): WallPanel[] {
+  const edges = outlines.flatMap((outline) =>
+    outline.map((a, i) => ({ a, b: outline[(i + 1) % outline.length]! })),
+  );
+  return wallStretches(outlines).map((stretch) => {
+    const { a, b, room, edge, shared } = stretch;
+    const outline = outlines[room]!;
+    const turn = signedArea(outline) > 0 ? 1 : -1;
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const u = { x: (b.x - a.x) / length, y: (b.y - a.y) / length };
+    const inward = { x: -u.y * turn, y: u.x * turn };
+    if (shared)
+      return Object.assign(stretch, {
+        inward,
+        thickness: SHARED_WALL_THICKNESS,
+        extend: { a: 0, b: 0 },
+      });
+
+    const outward = { x: -inward.x, y: -inward.y };
+    let thickness = WALL_THICKNESS;
+    for (const t of [0.05, 0.5, 0.95]) {
+      const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      for (const e of edges) {
+        const gap = rayDistance(p, outward, e);
+        if (gap !== undefined && gap > 1) thickness = Math.min(thickness, gap / 2);
+      }
+    }
+
+    // Bodies only run on around outside corners, and never into another room.
+    const n = outline.length;
+    const extendAt = (end: Point, corner: number, sign: number) => {
+      const c = outline[corner]!;
+      if (Math.hypot(c.x - end.x, c.y - end.y) > 1) return 0;
+      const before = outline[(corner + n - 1) % n]!;
+      const after = outline[(corner + 1) % n]!;
+      if (cross(before, c, after) * turn <= 0) return 0;
+      const middle = {
+        x: c.x + (u.x * sign + outward.x) * (thickness / 2),
+        y: c.y + (u.y * sign + outward.y) * (thickness / 2),
+      };
+      return outlines.some((o) => containsPoint(o, middle)) ? 0 : thickness;
+    };
+    return Object.assign(stretch, {
+      inward,
+      thickness,
+      extend: { a: extendAt(a, edge, -1), b: extendAt(b, (edge + 1) % n, 1) },
+    });
+  });
 }

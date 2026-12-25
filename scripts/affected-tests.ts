@@ -68,6 +68,15 @@ const E2E_COVERS: Record<string, string[]> = {
     "packages/core/src/{geometry,plan}.ts",
     "services/api/src/projects/**",
   ],
+  "apps/web/e2e/scene.spec.ts": [
+    "apps/web/app/pages/projects/**",
+    "apps/web/app/components/ProjectEditor.vue",
+    "apps/web/app/components/editor/{PlanScene,LookPanel,EditorSidebar,EditorToolbar}.vue",
+    "apps/web/app/composables/usePlanEditor.ts",
+    "apps/web/app/utils/{camera,furniture-parts,materials,plan-scene,planes,units}.ts",
+    "packages/core/src/{geometry,look,catalog,plan}.ts",
+    "services/api/src/projects/**",
+  ],
   "apps/web/e2e/catalog.spec.ts": [
     "apps/web/app/pages/catalog.vue",
     "apps/web/app/components/{AppHeader,PieceBlock}.vue",

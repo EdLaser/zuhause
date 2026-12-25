@@ -46,6 +46,23 @@
   --grey: #b9b9b4;
   --side: #cfcfca;
   --top-face: #e6e6e1;
+  /* Materials of the 3D view and their swatches; never used for the interface itself. */
+  --mat-oak: #d3b183;
+  --mat-walnut: #7a5238;
+  --mat-tiles: #e4e6e4;
+  --mat-concrete: #a9a9a5;
+  --mat-carpet: #d8cfbf;
+  --mat-white: #f7f7f4;
+  --mat-black: #2b2b2a;
+  --mat-linen: #ddd1ba;
+  --mat-grey-fabric: #8d9296;
+  --mat-green-velvet: #2f5a49;
+  --mat-cognac-leather: #9c5a2e;
+  --mat-wall-cream: #f1e6cf;
+  --mat-wall-grey: #c4c5c3;
+  --mat-wall-sage: #b6c0a6;
+  --mat-wall-clay: #c98e70;
+  --mat-wall-navy: #34465f;
 
   --font: "Comfortaa", system-ui, sans-serif;
   --font-display: "Baumans", "Comfortaa", system-ui, sans-serif;

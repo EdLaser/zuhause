@@ -14,11 +14,45 @@ export type Point = z.infer<typeof Point>;
 
 export const Id = z.string().min(1);
 
+/** Whole looks for the 3D view; `STYLES` in look.ts says what each one is made of. */
+export const StyleId = z.enum(["drawing", "nordic", "natural", "classic", "industrial"]);
+export type StyleId = z.infer<typeof StyleId>;
+
+/** `plane` is the room's flat colour from the 2D plan. */
+export const FloorFinish = z.enum([
+  "plane",
+  "oak",
+  "herringbone",
+  "walnut",
+  "tiles",
+  "concrete",
+  "carpet",
+]);
+export type FloorFinish = z.infer<typeof FloorFinish>;
+
+export const WallFinish = z.enum(["white", "cream", "grey", "sage", "clay", "navy"]);
+export type WallFinish = z.infer<typeof WallFinish>;
+
+export const FurnitureFinish = z.enum([
+  "white",
+  "oak",
+  "walnut",
+  "black",
+  "linen",
+  "grey-fabric",
+  "green-velvet",
+  "cognac-leather",
+]);
+export type FurnitureFinish = z.infer<typeof FurnitureFinish>;
+
 export const Room = z.object({
   id: Id,
   name: z.string().min(1).max(100),
   /** Closed outline of the room's floor area, in drawing order. */
   outline: z.array(Point).min(3),
+  /** Finishes chosen for this room; left out, the plan's style decides. */
+  floor: FloorFinish.optional(),
+  wall: WallFinish.optional(),
 });
 export type Room = z.infer<typeof Room>;
 
@@ -51,6 +85,8 @@ export const FurnitureItem = z.object({
   /** Clockwise rotation around the centre. */
   rotation: z.number(),
   source: FurnitureSource,
+  /** Main material chosen for this piece; left out, the plan's style decides. */
+  finish: FurnitureFinish.optional(),
 });
 export type FurnitureItem = z.infer<typeof FurnitureItem>;
 
@@ -81,6 +117,10 @@ export const Plan = z.object({
   rooms: z.array(Room),
   furniture: z.array(FurnitureItem),
   underlay: Underlay.optional(),
+  /** Look of the 3D view; `drawing` when left out. */
+  style: StyleId.optional(),
+  /** Floor to ceiling, for the walls in 3D; `DEFAULT_CEILING_HEIGHT` when left out. */
+  ceilingHeight: Millimetres.min(1000).max(10_000).optional(),
 });
 export type Plan = z.infer<typeof Plan>;
 
