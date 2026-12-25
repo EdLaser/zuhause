@@ -274,6 +274,12 @@ Padding is 14px × 16px, and the block carries `role="status"`.
 
 A white top face over grey side faces, extruded up-right by height, with the real footprint outlined in ink on top. The selected piece gets a 3px top outline. A piece in collision gets black side faces, hatching and a doubled outline. A piece being dragged gets a dashed outline. Next to the selected piece, a width dimension line sits inside its own room, clear of other furniture, in the plane's ink; it is left out if no clear spot exists.
 
+With a colour of its own, the top face takes it and the side faces a darker shade. While the piece does not fit, the top is mixed with paper so the hatching stays readable. Pieces without one stay white.
+
+### Colour Field and Palettes
+
+A ruled cell with a swatch, the hex code and "Ändern"; it unfolds the person's palettes, the suggestions, the browser's colour picker with a hex field, and "Wie das Material" to take the colour away. Swatches are ruled squares sharing borders; the chosen one has an ink frame with a paper line inside. No colour is an empty square struck through. Palettes are put together in a dialog. These colours belong to furniture, never to the interface.
+
 ### Room Plane (on the plan)
 
 A flat fill from the plane sequence (Dessau Yellow, Bauhaus Blue, Plan Red, Concrete Grey, Paper), assigned in drawing order. Inner walls are 1.5px ink lines (3.5px when selected) and the apartment's outer walls 6px, all drawn above the furniture. The room's name and area are placed at the first spot clear of furniture and wall labels, or left out. The selected room shows its wall lengths just inside each wall.

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 defineProps<{
-  pieces: readonly (LibraryPiece & { id?: string })[];
+  pieces: readonly (LibraryPiece & { id?: string; color?: string })[];
   /** Cell size in mm; pass the same value to several libraries so they share one scale. */
   scaleMm: number;
   label: string;
@@ -23,7 +23,7 @@ const cm = (mm: number) => String(mmToCm(mm)).replace(".", ",");
         :aria-label="`${piece.name}, ${cm(piece.dimensions.width)} × ${cm(piece.dimensions.depth)} × ${cm(piece.dimensions.height)} cm, ins Zimmer stellen`"
         @click="emit('pick', piece)"
       >
-        <PieceBlock :dimensions="piece.dimensions" :scale-mm="scaleMm" />
+        <PieceBlock :dimensions="piece.dimensions" :scale-mm="scaleMm" :color="piece.color" />
         <span class="name">{{ piece.name }}</span>
         <span class="dims"
           >{{ cm(piece.dimensions.width) }} × {{ cm(piece.dimensions.depth) }}</span

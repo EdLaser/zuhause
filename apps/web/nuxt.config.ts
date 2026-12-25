@@ -76,7 +76,7 @@ export default defineNuxtConfig({
         {
           // What was last loaded can still be read without a connection. Changes always go to
           // the server. The cache is personal: useSession empties it when someone signs out.
-          urlPattern: /\/api\/(projects|catalog|shared|auth\/get-session)(\/|\?|$)/,
+          urlPattern: /\/api\/(projects|catalog|palettes|shared|auth\/get-session)(\/|\?|$)/,
           method: "GET",
           handler: "NetworkFirst",
           options: {

@@ -9,6 +9,7 @@ import {
   furnitureLook,
   roomLook,
   wallPanels,
+  type FurnitureFinish,
   type Plan,
   type Point,
   type StyleId,
@@ -308,20 +309,22 @@ export function buildPlanScene(plan: Plan, options: PlanSceneOptions): PlanScene
   const ink = cssColor("--ink");
   scene.background = new Color(cssColor("--ground"));
 
+  /** Materials name a custom property, pieces with a colour of their own bring its value. */
+  const colorOf = ({ color }: Finish) => (color.startsWith("--") ? cssColor(color) : color);
   const textureOf = (finish: Finish) => {
     if (!finish.pattern) return undefined;
     const key = `${finish.pattern}:${finish.color}`;
     let texture = textures.get(key);
     if (!texture) {
-      texture = patternTexture(finish.pattern, new Color(cssColor(finish.color)));
+      texture = patternTexture(finish.pattern, new Color(colorOf(finish)));
       textures.set(key, texture);
     }
     return texture;
   };
   /** `tone` darkens unlit faces: height is drawn by face tone there, not by light. */
-  const surface = (finish: Finish, tone = 1, color = cssColor(finish.color)) => {
+  const surface = (finish: Finish, tone = 1) => {
     const map = textureOf(finish);
-    const tint = map ? new Color(1, 1, 1) : new Color(color);
+    const tint = map ? new Color(1, 1, 1) : new Color(colorOf(finish));
     // Faces sit a hair behind their ink edges, so the lines never flicker.
     const offset = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
     return keep(
@@ -514,19 +517,22 @@ export function buildPlanScene(plan: Plan, options: PlanSceneOptions): PlanScene
     scene.add(foot);
   }
 
-  const byFinish = new Map<Finish, Material[]>();
-  const materialsOf = (finish: Finish) => {
-    let list = byFinish.get(finish);
+  const byFinish = new Map<string, Material[]>();
+  /** One material per side of a box; `color` dyes the finish, which keeps its pattern and gloss. */
+  const materialsOf = (id: FurnitureFinish, color?: string) => {
+    const key = `${id}:${color ?? ""}`;
+    let list = byFinish.get(key);
     if (!list) {
+      const finish = { ...FURNITURE_FINISHES[id], ...(color && { color }) };
       const [side, top, front] = [surface(finish, 0.62), surface(finish), surface(finish, 0.8)];
       list = [side, side, top, side, front, front];
-      byFinish.set(finish, list);
+      byFinish.set(key, list);
     }
     return list;
   };
 
   // --- doors and windows ---
-  const doorFinish = materialsOf(FURNITURE_FINISHES[STYLES[style].door]);
+  const doorFinish = materialsOf(STYLES[style].door);
   const threshold = surface(FURNITURE_FINISHES[STYLES[style].door], 0.8);
   let glass: Material | undefined;
   for (const opening of plan.openings ?? []) {
@@ -648,7 +654,8 @@ export function buildPlanScene(plan: Plan, options: PlanSceneOptions): PlanScene
     for (const part of furnitureParts(item)) {
       const [w, h, d] = part.size.map((v) => v * M) as Vec3;
       const [x, y, z] = part.min.map((v) => v * M) as Vec3;
-      const mesh = new Mesh(boxGeometry(w, h, d), materialsOf(FURNITURE_FINISHES[look[part.role]]));
+      const color = part.role === "main" ? look.color : undefined;
+      const mesh = new Mesh(boxGeometry(w, h, d), materialsOf(look[part.role], color));
       mesh.position.set(x + w / 2, y + h / 2, z + d / 2);
       mesh.castShadow = mesh.receiveShadow = true;
       group.add(mesh);

@@ -4,6 +4,7 @@ import { createApp } from "../app.ts";
 import { memoryCatalogRepository } from "../catalog/repository.ts";
 import { memoryImageRepository } from "../images/repository.ts";
 import { memoryBlobStore } from "../images/store.ts";
+import { memoryPaletteRepository } from "../palettes/repository.ts";
 import { memoryProjectRepository } from "../projects/repository.ts";
 import { inviteFirstAdmin } from "./first-admin.ts";
 import { memoryInvitationRepository } from "./repository.ts";
@@ -22,6 +23,7 @@ const setup = () => {
     invitations: memoryInvitationRepository(),
     projects: memoryProjectRepository(),
     catalog: memoryCatalogRepository(),
+    palettes: memoryPaletteRepository(),
     images: memoryImageRepository(memoryBlobStore()),
     fetchPage: async () => "",
   });

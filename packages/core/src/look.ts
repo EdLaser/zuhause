@@ -1,5 +1,6 @@
 import { guessCategory } from "./catalog.ts";
 import type {
+  Color,
   FloorFinish,
   FurnitureCategory,
   FurnitureFinish,
@@ -13,6 +14,8 @@ import type {
 export interface FurnitureLook {
   main: FurnitureFinish;
   accent: FurnitureFinish;
+  /** Own colour of `main`: the material keeps its texture and is dyed or painted. */
+  color?: Color;
 }
 
 export interface Style {
@@ -105,8 +108,12 @@ export const roomLook = (style: StyleId, room: Pick<Room, "floor" | "wall">) => 
 
 export function furnitureLook(
   style: StyleId,
-  item: Pick<FurnitureItem, "name" | "finish">,
+  item: Pick<FurnitureItem, "name" | "finish" | "color">,
 ): FurnitureLook {
   const look = STYLES[style].furniture[guessCategory(item.name)];
-  return { main: item.finish ?? look.main, accent: look.accent };
+  return {
+    main: item.finish ?? look.main,
+    accent: look.accent,
+    ...(item.color && { color: item.color }),
+  };
 }

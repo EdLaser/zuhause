@@ -10,6 +10,8 @@ import { imageRoutes } from "./images/routes.ts";
 import { importRoutes, type PageFetcher } from "./imports/routes.ts";
 import type { InvitationRepository } from "./invitations/repository.ts";
 import { adminRoutes, invitationRoutes } from "./invitations/routes.ts";
+import type { PaletteRepository } from "./palettes/repository.ts";
+import { paletteRoutes } from "./palettes/routes.ts";
 import type { ProjectRepository } from "./projects/repository.ts";
 import { projectRoutes } from "./projects/routes.ts";
 import { sharingRoutes } from "./sharing/routes.ts";
@@ -21,6 +23,7 @@ export interface AppDeps {
   invitations: InvitationRepository;
   projects: ProjectRepository;
   catalog: CatalogRepository;
+  palettes: PaletteRepository;
   images: ImageRepository;
   /** Fetches a shop page for import; injected so tests never touch the network. */
   fetchPage: PageFetcher;
@@ -44,6 +47,7 @@ export function createApp(deps: AppDeps) {
       // Everything below belongs to somebody.
       .use("/api/projects/*", signedIn)
       .use("/api/catalog/*", signedIn)
+      .use("/api/palettes/*", signedIn)
       .use("/api/imports/*", signedIn)
       .use("/api/admin/*", signedIn, requireAdmin)
       .route("/api/admin", adminRoutes(deps.invitations))
@@ -53,6 +57,7 @@ export function createApp(deps: AppDeps) {
       )
       .route("/api/projects", imageRoutes(deps.images, deps.projects))
       .route("/api/catalog", catalogRoutes(deps.catalog))
+      .route("/api/palettes", paletteRoutes(deps.palettes))
       .route("/api/imports", importRoutes(deps.fetchPage))
   );
 }

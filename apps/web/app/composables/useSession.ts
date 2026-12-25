@@ -1,6 +1,6 @@
 /** Personal data of whoever was here before must not show up for the next person. */
 async function forget() {
-  clearNuxtState(["catalog", "catalog-loaded"]);
+  clearNuxtState(["catalog", "catalog-loaded", "palettes", "palettes-loaded"]);
   await clearOfflineData();
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { CatalogItem, ImportedProduct, Project } from "@zuhause/core";
+import type { CatalogItem, ImportedProduct, Palette, Project } from "@zuhause/core";
 import { createApp } from "./app.ts";
 import type { Auth } from "./auth/auth.ts";
 import { memoryCatalogRepository } from "./catalog/repository.ts";
@@ -7,6 +7,7 @@ import { memoryImageRepository } from "./images/repository.ts";
 import { memoryBlobStore } from "./images/store.ts";
 import { PageFetchError } from "./imports/fetch-page.ts";
 import { memoryInvitationRepository } from "./invitations/repository.ts";
+import { memoryPaletteRepository } from "./palettes/repository.ts";
 import { memoryProjectRepository } from "./projects/repository.ts";
 
 const SHOP_PAGE = `<html><head><title>Sofa Lund</title></head><body><p>Maße (B x T x H): 228 x 95 x 84 cm</p></body></html>`;
@@ -33,6 +34,7 @@ const setupWithStore = () => {
     invitations: memoryInvitationRepository(),
     projects,
     catalog: memoryCatalogRepository(),
+    palettes: memoryPaletteRepository(),
     images: memoryImageRepository(blobs),
     fetchPage: async (url) => {
       if (url.includes("intranet")) throw new PageFetchError("blocked");
@@ -164,6 +166,52 @@ describe("API", () => {
       (await app.request("/api/catalog", { method: "POST", ...json({ name: "Ohne Maße" }) }))
         .status,
     ).toBe(400);
+  });
+
+  test("a catalog piece keeps its colour until it is taken away", async () => {
+    const app = setup();
+    const created = await app.request("/api/catalog", {
+      method: "POST",
+      ...json({
+        name: "Sofa",
+        dimensions: { width: 2280, depth: 950, height: 840 },
+        source: { type: "manual" },
+        color: "#AA3322",
+      }),
+    });
+    const item = (await created.json()) as CatalogItem;
+    expect(item.color).toBe("#aa3322");
+    const patch = async (body: unknown) =>
+      (await (
+        await app.request(`/api/catalog/${item.id}`, { method: "PATCH", ...json(body) })
+      ).json()) as CatalogItem;
+    expect((await patch({ name: "Couch" })).color).toBe("#aa3322");
+    expect(await patch({ color: null })).not.toHaveProperty("color");
+  });
+
+  test("palettes: create, change, remove, and only one's own", async () => {
+    const app = setup();
+    const send = (method: string, path: string, body?: unknown, as?: string | null) =>
+      app.request(`/api/palettes${path}`, { method, ...(body ? json(body) : {}) }, as);
+    const created = await send("POST", "", { name: "Wohnen", colors: ["#AA3322"] });
+    expect(created.status).toBe(201);
+    const palette = (await created.json()) as Palette;
+    expect(palette).toMatchObject({ name: "Wohnen", colors: ["#aa3322"] });
+    expect((await send("POST", "", { name: "Leer", colors: [] })).status).toBe(400);
+
+    const changed = await send("PATCH", `/${palette.id}`, { colors: ["#112233", "#aa3322"] });
+    expect(await changed.json()).toMatchObject({
+      name: "Wohnen",
+      colors: ["#112233", "#aa3322"],
+    });
+
+    expect((await send("GET", "", undefined, null)).status).toBe(401);
+    expect(await (await send("GET", "", undefined, "ben")).json()).toEqual([]);
+    expect((await send("PATCH", `/${palette.id}`, { name: "Meins" }, "ben")).status).toBe(404);
+    expect((await send("DELETE", `/${palette.id}`, undefined, "ben")).status).toBe(404);
+
+    expect((await send("DELETE", `/${palette.id}`)).status).toBe(204);
+    expect(await (await send("GET", "")).json()).toEqual([]);
   });
 
   test("floor plan images: upload, read back, reject other files", async () => {

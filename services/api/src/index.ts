@@ -11,6 +11,7 @@ import { fileBlobStore, s3BlobStore } from "./images/store.ts";
 import { inviteFirstAdmin } from "./invitations/first-admin.ts";
 import { drizzleInvitationRepository } from "./invitations/repository.ts";
 import { fetchPage } from "./imports/fetch-page.ts";
+import { drizzlePaletteRepository } from "./palettes/repository.ts";
 import { drizzleProjectRepository } from "./projects/repository.ts";
 
 const { db } = createDb();
@@ -44,6 +45,7 @@ const app = createApp({
   webUrl: env.WEB_URL,
   projects,
   catalog: drizzleCatalogRepository(db),
+  palettes: drizzlePaletteRepository(db),
   images,
   fetchPage: (url) => fetchPage(url),
 });

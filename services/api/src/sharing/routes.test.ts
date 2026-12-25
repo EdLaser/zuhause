@@ -6,6 +6,7 @@ import { memoryCatalogRepository } from "../catalog/repository.ts";
 import { memoryImageRepository } from "../images/repository.ts";
 import { memoryBlobStore } from "../images/store.ts";
 import { memoryInvitationRepository } from "../invitations/repository.ts";
+import { memoryPaletteRepository } from "../palettes/repository.ts";
 import { memoryProjectRepository } from "../projects/repository.ts";
 
 const auth: Auth = {
@@ -43,6 +44,7 @@ beforeEach(async () => {
     invitations: memoryInvitationRepository(),
     projects: memoryProjectRepository(),
     catalog: memoryCatalogRepository(),
+    palettes: memoryPaletteRepository(),
     images: memoryImageRepository(memoryBlobStore()),
     fetchPage: async () => "",
   });

@@ -126,6 +126,17 @@ const E2E_COVERS: Record<string, string[]> = {
     "packages/core/src/catalog.ts",
     "services/api/src/{catalog,imports}/**",
   ],
+  "apps/web/e2e/colors.spec.ts": [
+    "apps/web/app/pages/catalog.vue",
+    "apps/web/app/pages/projects/**",
+    "apps/web/app/components/{PieceBlock,ProjectEditor}.vue",
+    "apps/web/app/components/color/**",
+    "apps/web/app/components/editor/{EditorSidebar,FurnitureLibrary,PieceAxonometry,PlanCanvas,PlanScene}.vue",
+    "apps/web/app/composables/{useCatalog,usePalettes,usePlanEditor}.ts",
+    "apps/web/app/utils/{colors,materials,plan-scene}.ts",
+    "packages/core/src/look.ts",
+    "services/api/src/{catalog,palettes}/**",
+  ],
   "apps/web/e2e/scan.spec.ts": [
     "apps/web/e2e/fixtures/floor-plan.png",
     "apps/web/app/pages/projects/**",

@@ -2,7 +2,7 @@
 import type { Dimensions } from "@zuhause/core";
 
 /** The selected piece as a small axonometric block: front face width × height, receding by depth. */
-const props = defineProps<{ dimensions: Dimensions; invalid: boolean }>();
+const props = defineProps<{ dimensions: Dimensions; invalid: boolean; color?: string }>();
 
 const BOX = { width: 300, height: 156, pad: 14 };
 
@@ -32,6 +32,7 @@ const shape = computed(() => {
   <svg
     :viewBox="`0 0 ${BOX.width} ${BOX.height}`"
     class="axo"
+    :style="blockColors(color)"
     role="img"
     :aria-label="`Ansicht, ${mmToCm(dimensions.height)} cm hoch`"
   >
@@ -63,18 +64,18 @@ const shape = computed(() => {
   margin: 0.25rem auto 0;
 }
 .top {
-  fill: var(--top-face);
+  fill: var(--piece, var(--top-face));
   stroke: var(--ink);
 }
 .side {
-  fill: var(--side);
+  fill: var(--piece-side, var(--side));
   stroke: var(--ink);
 }
 .side.invalid {
   fill: var(--ink);
 }
 .front {
-  fill: var(--paper);
+  fill: var(--piece, var(--paper));
   stroke: var(--ink);
   stroke-width: 2;
 }

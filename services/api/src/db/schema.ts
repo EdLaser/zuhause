@@ -1,5 +1,6 @@
 import type {
   AccountRole,
+  Color,
   Dimensions,
   FurnitureCategory,
   FurnitureSource,
@@ -161,8 +162,22 @@ export const catalogItems = pgTable("catalog_items", {
   source: jsonb("source").$type<FurnitureSource>().notNull(),
   category: text("category").$type<FurnitureCategory>().notNull().default("other"),
   image: text("image"),
+  color: text("color").$type<Color>(),
   createdAt: createdAt(),
 });
+
+/** Each person's own colour palettes. */
+export const palettes = pgTable(
+  "palettes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: userId(),
+    name: text("name").notNull(),
+    colors: jsonb("colors").$type<Color[]>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("palettes_user_id_idx").on(t.userId)],
+);
 
 /**
  * Floor plan images (photos, scans, rendered PDF pages) laid under a project's plan. The bytes

@@ -148,6 +148,17 @@ Imported or measured pieces can be kept in the personal catalog
 group by shop or by category. The editor's Möbel tool shows the same catalog
 for placing pieces.
 
+## Colour palettes
+
+Everyone has palettes of their own (`/api/palettes`, table `palettes`): a name and up to 24 colours
+as `#rrggbb`. They are put together in a dialog that opens from the catalog page and from every
+colour field (`components/color/`).
+
+Palettes are only something to pick from. A catalog piece and a placed piece each store the colour
+itself, so changing or removing a palette recolours nothing, and people a project is shared with
+see its colours without having the palette. A piece placed from the catalog starts in the catalog
+piece's colour and goes its own way from there.
+
 ## Floor plan scan
 
 A photo, scan or PDF of a floor plan can be laid under the plan as a template
@@ -212,6 +223,8 @@ view is first opened (`/projects/<id>?view=3d` opens it directly).
   `Room.wall` and `FurnitureItem.finish` override it for one room or piece, in
   every style. Colours and patterns of the materials live in `materials.ts` and
   `main.css`; patterns are drawn in code at real size.
+- **Own colours:** `FurnitureItem.color` dyes a piece's main material in every style; pattern, gloss
+  and accents (legs, bedding) stay. The 2D plan draws the block in the same colour.
 - **Comparing** draws the plan twice, in two styles, with one shared camera. Which
   style is compared is a view setting and not saved.
 
