@@ -79,6 +79,9 @@ export function usePlanEditor(project: Project, shareToken?: string) {
   const viewport = ref<Viewport>({ offset: { x: 0, y: 0 }, scale: 0.1 });
   const canvasSize = ref({ width: 800, height: 600 });
 
+  /** Whether every wall length and furniture size is written on the 2D plan and the 3D view. */
+  const showMeasurements = ref(false);
+
   // --- 3D view -----------------------------------------------------------------
   const view = ref<PlanView>("2d");
   /** Second style shown next to the plan's own, to compare them. */
@@ -527,6 +530,7 @@ export function usePlanEditor(project: Project, shareToken?: string) {
     focusRoom,
     viewport,
     canvasSize,
+    showMeasurements,
     view,
     compareStyle,
     cutWalls,
