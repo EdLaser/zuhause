@@ -284,6 +284,15 @@ Gaps in the wall, drawn in screen space so they stay legible at any zoom: a pape
 
 The tool "Tür, Fenster" raises a grid of common sizes; the chosen size turns ink. The inspector has width, height, sill ("Brüstung") and the distance to the corner, as one measures with a tape. A change that does not fit is refused with the reason in a 2px ink frame. Furniture in a door's swing gets the misfit verdict with its measurement ("Steht 13 cm im Schwenkbereich einer Tür.") and the status "Vor der Tür".
 
+### Measurements (on the plan and in 3D)
+
+"Maße", a ruled button next to the zoom group (bottom-right alone on phones), writes every wall length and every piece's size at once; pressed it turns ink. It is off by default, a view setting and not part of the plan. The room tour doesn't have it.
+
+- **Walls:** set just inside the room in the plane's ink. Where furniture stands in the way, along the outside of the apartment in ink.
+- **Furniture:** on the piece's own top face, running along its width: "220 × 95 × 85 cm", in two lines or without the height where space is short. Pieces too small for that carry it beside them, in the plane's ink.
+- **In 3D:** small ruled labels, paper for furniture and ink for walls. What a wall hides has no label.
+- Nothing is written over something else. When sizes are left out, a ruled note says how many and to zoom in.
+
 ### Inspector Sections and Tables
 
 Sections are titled by a section label, with a meta value or text action aligned right ("Alle 7 zeigen", underlined).
@@ -446,5 +455,5 @@ A ruled bar like the plan's scale bar: an 8px paper track with a 1px ink frame, 
 - **Don't** put an eyebrow or kicker label above a heading.
 - **Don't** use a blue selection halo, grey room fills or a property-sheet layout. Those are the category defaults this world rejects.
 - **Don't** use Unicode glyphs or emoji as icons; name the action in words.
-- **Don't** let labels, dimension lines or controls cross the walls they measure, or sit on furniture; leave a label out rather than collide.
+- **Don't** let labels, dimension lines or controls cross the walls they measure, or sit on furniture (a piece's own size on its own top is the exception); leave a label out rather than collide.
 - **Don't** fill more than the active tool and one primary action with yellow in a view.

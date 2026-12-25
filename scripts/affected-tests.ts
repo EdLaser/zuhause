@@ -72,6 +72,15 @@ const E2E_COVERS: Record<string, string[]> = {
     "packages/core/src/{geometry,plan}.ts",
     "services/api/src/projects/**",
   ],
+  "apps/web/e2e/measurements.spec.ts": [
+    "apps/web/app/pages/projects/**",
+    "apps/web/app/components/ProjectEditor.vue",
+    "apps/web/app/components/editor/{PlanCanvas,PlanScene}.vue",
+    "apps/web/app/composables/usePlanEditor.ts",
+    "apps/web/app/utils/{measurements,camera,plan-scene,planes,scene-stage,units,viewport}.ts",
+    "packages/core/src/{geometry,plan}.ts",
+    "services/api/src/projects/**",
+  ],
   "apps/web/e2e/openings.spec.ts": [
     "apps/web/app/pages/projects/**",
     "apps/web/app/components/ProjectEditor.vue",

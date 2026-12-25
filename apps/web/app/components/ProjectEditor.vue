@@ -5,7 +5,7 @@ import type { PlanView } from "~/composables/usePlanEditor";
 const props = defineProps<{ project: Project; shareToken?: string }>();
 const editor = usePlanEditor(props.project, props.shareToken);
 provide(PlanEditorKey, editor);
-const { plan, selection, selectedFurniture, viewport, tool, view } = editor;
+const { plan, selection, selectedFurniture, viewport, tool, view, showMeasurements } = editor;
 
 const viewOptions: { value: PlanView; label: string }[] = [
   { value: "2d", label: "2D" },
@@ -132,10 +132,21 @@ const scaleBar = computed(() => {
       >
         <i />{{ scaleBar.label }}
       </div>
-      <div class="zoom">
-        <Button aria-label="Verkleinern" @click="zoomBy(1 / 1.25)">−</Button>
-        <Button aria-label="Vergrößern" @click="zoomBy(1.25)">+</Button>
-        <Button @click="fit()">{{ view === "tour" ? "Geradeaus" : "Einpassen" }}</Button>
+      <div class="corner">
+        <Button
+          v-if="plan.rooms.length && view !== 'tour'"
+          class="measurements"
+          :class="{ ink: showMeasurements }"
+          :aria-pressed="showMeasurements"
+          title="Maße aller Räume und Möbel zeigen"
+          @click="showMeasurements = !showMeasurements"
+          >Maße</Button
+        >
+        <div class="zoom">
+          <Button aria-label="Verkleinern" @click="zoomBy(1 / 1.25)">−</Button>
+          <Button aria-label="Vergrößern" @click="zoomBy(1.25)">+</Button>
+          <Button @click="fit()">{{ view === "tour" ? "Geradeaus" : "Einpassen" }}</Button>
+        </div>
       </div>
     </main>
     <EditorSidebar class="side" />
@@ -247,10 +258,14 @@ const scaleBar = computed(() => {
   border: 1px solid var(--ink);
   background: linear-gradient(90deg, var(--ink) 50%, var(--paper) 50%);
 }
-.zoom {
+.corner {
   position: absolute;
   right: 1.5rem;
   bottom: 1.25rem;
+  display: flex;
+  gap: 0.75rem;
+}
+.zoom {
   display: flex;
 }
 .zoom :deep(.akaza-button + .akaza-button) {
@@ -263,7 +278,16 @@ const scaleBar = computed(() => {
     grid-template-areas: "bar" "rooms" "stage" "side";
   }
   /* The phone stage is narrow: zoom moves to the top so the scale bar keeps the bottom. */
+  .corner {
+    display: contents;
+  }
+  .measurements {
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.75rem;
+  }
   .zoom {
+    position: absolute;
     top: 0.75rem;
     right: 0.75rem;
     bottom: auto;
@@ -282,6 +306,12 @@ const scaleBar = computed(() => {
   }
   .zoom :deep(.akaza-button) {
     min-width: 2.25rem;
+  }
+  /* The angles of the 3D view and "Maße" share the bottom row. */
+  .angles :deep(.akaza-button),
+  .measurements {
+    padding: 0 0.6rem;
+    font-size: 0.875rem;
   }
   /* On the tour the rooms fill the screen; the panel comes up for a chosen piece. */
   .touring {

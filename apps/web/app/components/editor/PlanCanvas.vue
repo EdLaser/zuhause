@@ -16,10 +16,12 @@ import {
   type Opening,
   type Plan,
   type Point,
+  type Room,
 } from "@zuhause/core";
+import type { Box, SizeOnPiece } from "~/utils/measurements";
 
 const editor = useEditor();
-const { plan, viewport, tool, selection, issues, scan, view } = editor;
+const { plan, viewport, tool, selection, issues, scan, view, showMeasurements } = editor;
 const { underlay, measure } = scan;
 
 /** Rooms snap to 10 cm and 45°, furniture to 1 cm. Hold Alt to place freely. */
@@ -506,43 +508,120 @@ const free = (cx: number, cy: number, box: { w: number; h: number }, except?: st
 const insideRoom = (outline: Point[], p: Point) =>
   containsPoint(outline, toWorld(viewport.value, p));
 
+const boxAt = ({ x, y }: Point, { w, h }: { w: number; h: number }): Box => ({ x, y, w, h });
+
+/** The scale bar's corner, bottom left: no measurement goes under it. */
+const scaleBarBox = computed<Box>(() => ({
+  x: 80,
+  y: editor.canvasSize.value.height - 22,
+  w: 160,
+  h: 44,
+}));
+
+interface EdgeLabel {
+  at: Point;
+  box: { w: number; h: number };
+  text: string;
+  ink: string;
+  angle?: number;
+}
+
 /**
- * Wall lengths of the selected room, or the wall left and right of the selected door or window,
- * set just inside each wall in the plane's own ink.
+ * The length of a wall or a stretch of it, set just inside the room in the plane's own ink. `along`
+ * is where on the stretch it stands, from 0 to 1.
  */
-const edgeLabels = computed(() => {
+function edgeLabel(room: Room, a: Point, b: Point, along = 0.5) {
+  const ink = roomPlane(plan.value.rooms.indexOf(room)).ink;
+  const sa = screen(a);
+  const sb = screen(b);
+  const len = Math.hypot(sb.x - sa.x, sb.y - sa.y) || 1;
+  const n = { x: -(sb.y - sa.y) / len, y: (sb.x - sa.x) / len };
+  const mid = { x: sa.x + (sb.x - sa.x) * along, y: sa.y + (sb.y - sa.y) * along };
+  const text = formatLength(Math.hypot(b.x - a.x, b.y - a.y));
+  const box = { w: text.length * 8 + 4, h: 16 };
+  // Clear the wall by half the label's extent across it, plus a gap.
+  const gap = Math.abs(n.x) * (box.w / 2 + 8) + Math.abs(n.y) * (box.h / 2 + 6);
+  const inward = { x: mid.x + n.x * gap, y: mid.y + n.y * gap };
+  const at = insideRoom(room.outline, inward)
+    ? inward
+    : { x: mid.x - n.x * gap, y: mid.y - n.y * gap };
+  /** Share of the wall's length the text takes up along it. */
+  const extent = Math.abs(n.y) * box.w + Math.abs(n.x) * box.h;
+  return { at, box, text, ink, length: len, extent, mid, outward: at === inward ? -1 : 1, n };
+}
+
+/** The whole box centred on `p` lies inside the outline, or outside every room without one. */
+function boxWithin(outline: Point[] | undefined, p: Point, box: { w: number; h: number }) {
+  return [-1, 0, 1].every((sx) =>
+    [-1, 0, 1].every((sy) => {
+      const corner = { x: p.x + (sx * box.w) / 2, y: p.y + (sy * box.h) / 2 };
+      return outline
+        ? insideRoom(outline, corner)
+        : !plan.value.rooms.some((r) => insideRoom(r.outline, corner));
+    }),
+  );
+}
+
+/** Where on a wall its length is tried, from the middle outwards. */
+const ALONG_WALL = [0.5, 0.35, 0.65, 0.2, 0.8];
+
+/**
+ * The lengths of all walls: inside the room where furniture leaves space, otherwise in front of
+ * the apartment along the wall. `taken` are labels already there.
+ */
+function allEdgeLabels(taken: EdgeLabel[], measured: (room: Room, edge: number) => boolean) {
+  const labels = [...taken];
+  const clear = (at: Point, box: { w: number; h: number }) =>
+    free(at.x, at.y, box) &&
+    !boxesOverlap(scaleBarBox.value, boxAt(at, box)) &&
+    labels.every((l) => !boxesOverlap(boxAt(l.at, l.box), boxAt(at, box)));
+  for (const room of plan.value.rooms)
+    room.outline.forEach((a, edge) => {
+      if (measured(room, edge)) return;
+      const b = room.outline[(edge + 1) % room.outline.length]!;
+      const tries = ALONG_WALL.map((along) => edgeLabel(room, a, b, along));
+      const inside = tries.find(
+        (l) => l.length >= l.extent && boxWithin(room.outline, l.at, l.box) && clear(l.at, l.box),
+      );
+      if (inside) return labels.push(inside);
+      const angle = uprightAngle((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI);
+      for (const { text, box: flat, length, mid, n, outward } of tries) {
+        const box = turnedSize(flat, angle);
+        // Clear of the heavy outer wall.
+        const by = outward * (flat.h / 2 + 7);
+        const at = { x: mid.x + n.x * by, y: mid.y + n.y * by };
+        if (length >= flat.w && boxWithin(undefined, at, box) && clear(at, box))
+          return labels.push({ at, box, text, angle, ink: "var(--ink)" });
+      }
+      // The selected room always shows its walls.
+      if (editor.selectedRoom.value === room) labels.push(tries[0]!);
+    });
+  return labels;
+}
+
+/**
+ * Wall lengths of the selected room, or the wall left and right of the selected door or window;
+ * with measurements switched on those of every other wall as well.
+ */
+const edgeLabels = computed<EdgeLabel[]>(() => {
   const opening = editor.selectedOpening.value;
   const room = editor.selectedRoom.value ?? (opening && editor.focusRoom.value);
-  if (!room) return [];
-  const ink = roomPlane(plan.value.rooms.indexOf(room)).ink;
-  const corner = (i: number) => room.outline[i % room.outline.length]!;
+  const all = showMeasurements.value;
   const placed = opening && placeOpening(plan.value.rooms, opening);
-  const stretches: [Point, Point][] = placed
-    ? [
-        [corner(opening.edge), placed.a],
-        [placed.b, corner(opening.edge + 1)],
-      ]
-    : room.outline.map((a, i) => [a, corner(i + 1)]);
-  const labels = stretches.map(([a, b]) => {
-    const sa = screen(a);
-    const sb = screen(b);
-    const len = Math.hypot(sb.x - sa.x, sb.y - sa.y) || 1;
-    const n = { x: -(sb.y - sa.y) / len, y: (sb.x - sa.x) / len };
-    const mid = { x: (sa.x + sb.x) / 2, y: (sa.y + sb.y) / 2 };
-    const text = formatLength(Math.hypot(b.x - a.x, b.y - a.y));
-    const box = { w: text.length * 8 + 4, h: 16 };
-    // Clear the wall by half the label's extent across it, plus a gap.
-    const gap = Math.abs(n.x) * (box.w / 2 + 8) + Math.abs(n.y) * (box.h / 2 + 6);
-    const inward = { x: mid.x + n.x * gap, y: mid.y + n.y * gap };
-    const at = insideRoom(room.outline, inward)
-      ? inward
-      : { x: mid.x - n.x * gap, y: mid.y - n.y * gap };
-    return { at, box, text, ink, room: len };
-  });
-  // Next to an opening a label is left out where the stretch or furniture leaves no space.
-  return placed
-    ? labels.filter((l) => l.room > l.box.w && free(l.at.x, l.at.y, l.box, opening.id))
-    : labels;
+  if (room && placed) {
+    const corner = (i: number) => room.outline[i % room.outline.length]!;
+    // Next to an opening a label is left out where the stretch or furniture leaves no space.
+    const beside = [
+      edgeLabel(room, corner(opening.edge), placed.a),
+      edgeLabel(room, placed.b, corner(opening.edge + 1)),
+    ].filter((l) => l.length > l.box.w && free(l.at.x, l.at.y, l.box, opening.id));
+    return all ? allEdgeLabels(beside, (r, edge) => r === room && edge === opening.edge) : beside;
+  }
+  if (all) return allEdgeLabels([], () => false);
+  return (
+    room?.outline.map((a, i) => edgeLabel(room, a, room.outline[(i + 1) % room.outline.length]!)) ??
+    []
+  );
 });
 
 const roomLabels = computed(() => {
@@ -605,12 +684,97 @@ const roomLabels = computed(() => {
 });
 
 /**
+ * The size of every piece while measurements are shown: on the piece along its width, or beside it
+ * in the same room where the piece is too small. Without a free spot it is left out.
+ */
+const pieceSizes = computed(() => {
+  if (!showMeasurements.value) return { labels: [], missing: 0 };
+  const { scale } = viewport.value;
+  const taken: Box[] = [
+    scaleBarBox.value,
+    ...edgeLabels.value.map((l) => boxAt(l.at, l.box)),
+    ...roomLabels.value.map((l) => boxAt(l.at, labelBox(l.name))),
+  ];
+  const clear = (box: Box) => taken.every((t) => !boxesOverlap(t, box));
+  const labels: { id: string; at: Point; lines: string[]; angle: number; ink: string }[] = [];
+  let missing = 0;
+
+  const shapes = blocks.value.map((b) => [footprint(b.item), b.top]);
+  const placed = new Set<string>();
+  blocks.value.forEach(({ item, top }, index) => {
+    const middle = screen({ x: (top[0]!.x + top[2]!.x) / 2, y: (top[0]!.y + top[2]!.y) / 2 });
+    const outline = plan.value.rooms.find((r) => containsPoint(r.outline, item.position))?.outline;
+    // Pieces drawn later may cover part of this one, and its top may lean over a wall.
+    const covered = (at: Point, { w, h, angle }: SizeOnPiece) => {
+      const rad = (angle * Math.PI) / 180;
+      return [-0.5, 0, 0.5].some((fx) =>
+        [-0.5, 0, 0.5].some((fy) => {
+          const [x, y] = [fx * w, fy * h];
+          const p = toWorld(viewport.value, {
+            x: at.x + x * Math.cos(rad) - y * Math.sin(rad),
+            y: at.y + x * Math.sin(rad) + y * Math.cos(rad),
+          });
+          if (outline && !containsPoint(outline, p)) return true;
+          return shapes.slice(index + 1).some((s) => s.some((shape) => containsPoint(shape, p)));
+        }),
+      );
+    };
+    for (const size of sizesOnPiece(item, scale))
+      for (const spot of size.spots) {
+        const at = { x: middle.x + spot.x, y: middle.y + spot.y };
+        const box = boxAt(at, turnedSize(size, size.angle));
+        if (covered(at, size) || !clear(box)) continue;
+        taken.push(box);
+        placed.add(item.id);
+        labels.push({ id: item.id, at, lines: size.lines, angle: size.angle, ink: "var(--ink)" });
+        return;
+      }
+  });
+
+  // Only then beside: sizes on the pieces have just one place to be.
+  for (const { item } of blocks.value) {
+    if (placed.has(item.id)) continue;
+    const own = pieceBoxes.value.find((p) => p.id === item.id)!;
+    const roomIndex = plan.value.rooms.findIndex((r) => containsPoint(r.outline, item.position));
+    const spot = sizeTexts(item.dimensions)
+      .flatMap((lines) => {
+        const { w, h } = textSize(lines);
+        const [cx, cy] = [(own.minX + own.maxX) / 2, (own.minY + own.maxY) / 2];
+        return [
+          { x: cx, y: own.maxY + h / 2 + 3 },
+          { x: cx, y: own.minY - h / 2 - 3 },
+          { x: own.maxX + w / 2 + 3, y: cy },
+          { x: own.minX - w / 2 - 3, y: cy },
+        ].map((at) => ({ at, lines, box: { ...at, w, h } }));
+      })
+      .find(
+        ({ at, box }) =>
+          boxWithin(plan.value.rooms[roomIndex]?.outline, at, box) &&
+          free(at.x, at.y, box) &&
+          clear(box),
+      );
+    if (spot) {
+      taken.push(spot.box);
+      const ink = roomIndex < 0 ? "var(--ink)" : roomPlane(roomIndex).ink;
+      labels.push({ id: item.id, at: spot.at, lines: spot.lines, angle: 0, ink });
+      continue;
+    }
+    const at = screen(item.position);
+    const { width, height } = editor.canvasSize.value;
+    if (at.x >= 0 && at.y >= 0 && at.x <= width && at.y <= height) missing++;
+  }
+  return { labels, missing };
+});
+const missingNote = computed(() => missingSizesNote(pieceSizes.value.missing));
+
+/**
  * Width of the selected piece as a dimension line, below its footprint or above its block,
  * whichever stays inside the piece's own room and clear of other furniture. None fits: no line.
  */
 const widthLine = computed(() => {
   const item = editor.selectedFurniture.value;
-  if (!item || item.rotation % 90 !== 0) return undefined;
+  // With all measurements shown the piece already carries its size.
+  if (!item || item.rotation % 90 !== 0 || showMeasurements.value) return undefined;
   const roomIndex = plan.value.rooms.findIndex((r) => containsPoint(r.outline, item.position));
   const room = plan.value.rooms[roomIndex];
   if (!room) return undefined;
@@ -813,10 +977,22 @@ const isSelectedRoom = (id: string) =>
         :x="edge.at.x"
         :y="edge.at.y"
         class="dimension"
+        :transform="edge.angle ? `rotate(${edge.angle} ${edge.at.x} ${edge.at.y})` : undefined"
         :style="{ fill: edge.ink }"
       >
         {{ edge.text }}
       </text>
+      <g
+        v-for="size in pieceSizes.labels"
+        :key="`size-${size.id}`"
+        :transform="`translate(${size.at.x} ${size.at.y}) rotate(${size.angle})`"
+        :style="{ fill: size.ink }"
+        class="piece-size"
+      >
+        <text v-for="(text, i) in size.lines" :key="i" :y="(i - (size.lines.length - 1) / 2) * 17">
+          {{ text }}
+        </text>
+      </g>
       <g
         v-if="widthLine"
         class="width-line"
@@ -867,6 +1043,7 @@ const isSelectedRoom = (id: string) =>
     {{ scanHint.text }}
     <span v-if="scanHint.aside">{{ scanHint.aside }}</span>
   </p>
+  <p v-else-if="missingNote" class="hint" role="status">{{ missingNote }}</p>
 </template>
 
 <style scoped>
@@ -1103,6 +1280,10 @@ const isSelectedRoom = (id: string) =>
   font-size: 0.875rem;
   font-weight: 500;
   fill: var(--ink);
+}
+.piece-size {
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 /* The live wall length floats over anything while drawing, so it alone keeps a paper halo. */
 .dimension.live {

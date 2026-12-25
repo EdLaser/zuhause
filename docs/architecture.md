@@ -189,6 +189,9 @@ project in the browser, not part of the plan.
 - **2D editor:** SVG. Crisp at any zoom, easy hit-testing, and dimension labels
   are plain text. Furniture is drawn as blocks extruded by their real height.
 - **3D view:** three.js, built from the same `Plan`; see below.
+- **Measurements** ("Maße") are a view setting of the editor and not saved. What is written and
+  which spots are tried comes from `measurements.ts`; `PlanCanvas.vue` sets them as SVG text, and
+  `PlanScene.vue` projects them onto an SVG over the canvas after each drawing.
 
 ## 3D view
 
