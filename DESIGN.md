@@ -415,6 +415,8 @@ The same drawing from inside, at eye level: ink edges, closed rooms with a plain
 
 - **Switch:** "Rundgang" is the third cell next to 2D and 3D. The zoom group ends in "Geradeaus" instead of "Einpassen".
 - **Room name:** a small ink block top-left, like the comparison's captions.
+- **Ways:** paper discs with a 2px ink rim lying on the floor. In a doorway the disc carries a small ruled sign with the next room's name. Hovered, both turn ink; yellow stays with tools and actions.
+- **Ways out of view:** the same signs at the left or right edge with an ink wedge pointing where to turn.
 - **Phone:** the rooms fill the screen below the room switcher; the inspector only comes up for a chosen piece.
 
 ### Slider

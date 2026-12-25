@@ -1,5 +1,15 @@
 <script setup lang="ts">
-import { area, containsPoint, DEFAULT_STYLE, type Point, type Room } from "@zuhause/core";
+import {
+  area,
+  containsPoint,
+  DEFAULT_STYLE,
+  footprint,
+  tourRoute,
+  tourStops,
+  type Point,
+  type Room,
+  type TourStop,
+} from "@zuhause/core";
 import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from "three";
 import {
   dragGaze,
@@ -8,13 +18,28 @@ import {
   headingTo,
   naturalFov,
   turnGaze,
+  wrapAngle,
   zoomFov,
   type Gaze,
 } from "~/utils/look-around";
 import { buildPlanScene, type Hit, type PlanScene } from "~/utils/plan-scene";
 import { createSceneStage, type SceneStage } from "~/utils/scene-stage";
+import {
+  ease,
+  nearestStop,
+  overlook,
+  pathLength,
+  pointOnPath,
+  restOfPath,
+  stopTowards,
+  viewFrom,
+  walkSeconds,
+} from "~/utils/walk";
 
-/** The room tour: standing in the planned rooms at eye level and looking around. */
+/**
+ * The room tour: standing in the planned rooms at eye level, looking around, and walking from
+ * spot to spot. Where the spots are follows from the plan (`tourStops`).
+ */
 const editor = useEditor();
 const { plan, selection, issues, focusPoint } = editor;
 
@@ -33,14 +58,184 @@ const gaze = shallowRef<Gaze>({ yaw: 0, pitch: 0 });
 /** Zoom factor on the stage's natural field of view, so turning a phone keeps it. */
 const zoom = ref(1);
 const fov = computed(() => zoomFov(naturalFov(size.value.width / size.value.height), zoom.value));
-const room = computed(() => plan.value.rooms.find((r) => containsPoint(r.outline, position.value)));
+
+const stops = computed(() => tourStops(plan.value));
+const stopId = ref<string>();
+const stop = computed(() => stops.value.find((s) => s.id === stopId.value));
+/** The room one is in; in a doorway, the one left or entered last. */
+const room = computed(
+  () =>
+    plan.value.rooms.find((r) => containsPoint(r.outline, position.value)) ??
+    plan.value.rooms.find((r) => r.id === stop.value?.room),
+);
+
+const roomOf = (s: TourStop) => plan.value.rooms.find((r) => r.id === s.room);
+const middleOf = (r: Room) => standpoint(r.outline, plan.value.furniture).to;
+/** What to look at from a stop to see most of its room. */
+const viewInto = (r: Room, from: TourStop) => viewFrom(from.position, r.outline, middleOf(r));
 
 function standIn(target: Room) {
-  const { from, to } = standpoint(target.outline, plan.value.furniture);
-  position.value = from;
+  const from = overlook(stops.value, target, middleOf(target));
+  if (!from) return;
+  walk = undefined;
+  walking.value = false;
+  stopId.value = from.id;
+  position.value = from.position;
   // Slightly down, where the furniture stands.
-  gaze.value = { yaw: headingTo(from, to), pitch: -0.12 };
+  gaze.value = { yaw: headingTo(from.position, viewInto(target, from)), pitch: -0.12 };
 }
+
+// --- walking ---------------------------------------------------------------------------------
+interface Walk {
+  path: Point[];
+  length: number;
+  /** On longer or sideways ways one looks where one is going; else the gaze stays. */
+  turning: boolean;
+  /** Entering another room, one looks into it at the end. */
+  arrive?: number;
+  /** Millimetres walked so far. */
+  along: number;
+  start?: number;
+  last?: number;
+}
+let walk: Walk | undefined;
+const walking = ref(false);
+/** Seconds after which about two thirds of a turn are made. */
+const TURN_TIME = 0.35;
+
+/** Goes to another stop, on foot where doors lead there. False when there is no way. */
+function goTo(target: TourStop, turn = false): boolean {
+  const route = stopId.value && tourRoute(stops.value, stopId.value, target.id);
+  if (!route) return false;
+  // In the middle of a walk the new way starts where the current one ends.
+  const now = walk ? restOfPath(walk.path, walk.along) : [position.value];
+  const path = [...now, ...route.path.slice(1)];
+  const length = pathLength(path);
+  const entered = target.room === stop.value?.room ? undefined : roomOf(target);
+  const arrive = entered && headingTo(target.position, viewInto(entered, target));
+  stopId.value = target.id;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const turning = turn || route.stops.length > 2;
+  if (still || !stage || length < 1) {
+    walk = undefined;
+    walking.value = false;
+    const before = path.at(-2);
+    const yaw = arrive ?? (turning && before && headingTo(before, target.position));
+    if (typeof yaw === "number") gaze.value = { ...gaze.value, yaw };
+    position.value = target.position;
+  } else {
+    walk = { path, length, turning, arrive, along: 0 };
+    walking.value = true;
+    stage.requestDraw();
+  }
+  return true;
+}
+
+/** Moves on to where one is at the time `now` (ms). */
+function advance(now: number) {
+  if (!walk) return;
+  walk.start ??= now;
+  const passed = (now - (walk.last ?? now)) / 1000;
+  walk.last = now;
+  const t = Math.min(1, (now - walk.start) / 1000 / walkSeconds(walk.length));
+  const along = ease(t) * walk.length;
+  walk.along = along;
+  position.value = pointOnPath(walk.path, along);
+  const left = walk.length - along;
+  let goal = left < 1000 ? walk.arrive : undefined;
+  if (walk.turning && left > 300 && goal === undefined)
+    goal = headingTo(position.value, pointOnPath(walk.path, along + 1000));
+  const off = goal === undefined ? 0 : wrapAngle(goal - gaze.value.yaw);
+  if (off) gaze.value = turnGaze(gaze.value, off * (1 - Math.exp(-passed / TURN_TIME)), 0);
+  if (t < 1 || Math.abs(off) > 0.02) return stage?.requestDraw();
+  walk = undefined;
+  walking.value = false;
+}
+
+/** One step in a direction, if a stop lies there. */
+function stepTowards(yaw: number) {
+  const next = !walking.value && stop.value && stopTowards(stops.value, stop.value, yaw);
+  if (next) goTo(next);
+}
+
+/** Radius of a marker on the floor, in metres. */
+const MARKER = 0.17;
+/** Space markers keep from the stage's edges, in pixels. */
+const EDGE = 28;
+const within = (v: number, max: number) => Math.min(max - EDGE, Math.max(EDGE, v));
+
+interface Marker {
+  target: TourStop;
+  /** The room behind a door; undefined for spots in the same room. */
+  name?: string;
+  label: string;
+  /** Out of view: shown at this edge instead of on the floor. */
+  side?: "left" | "right";
+  style: Record<string, string | number>;
+}
+/** The stops one can walk to from here: discs on the floor, or signs at the edge to turn to. */
+const markers = computed<Marker[]>(() => {
+  const here = stop.value;
+  if (!here || walking.value) return [];
+  placeCamera();
+  const { width, height } = size.value;
+  const slope = Math.tan((fov.value * Math.PI) / 360);
+  const halfView = Math.atan((slope * width) / height);
+  const placed = here.links.flatMap((link) => {
+    const target = stops.value.find((s) => s.id === link.to);
+    const behind = plan.value.rooms.find((r) => r.id === target?.room);
+    if (!target || !behind) return [];
+    // A door's marker lies in the doorway: the spot behind it may be hidden by the wall.
+    const [a, b] = [link.via[0], link.via.at(-1)];
+    const at = a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : target.position;
+    const aside = wrapAngle(headingTo(position.value, at) - gaze.value.yaw);
+    const metres = Math.hypot(at.x - position.value.x, at.y - position.value.y) * M;
+    const name = target.room === here.room ? undefined : behind.name;
+    const label = name ? `Zu ${name}` : `Weiter, ${metres.toFixed(1).replace(".", ",")} m`;
+    return [{ target, at, aside, metres, name, label }];
+  });
+  const inView = placed.filter((m) => Math.abs(m.aside) < halfView * 0.95);
+  // What is out of view is signposted: every door, and other spots in the room if none shows.
+  const stuck = inView.every((m) => m.name);
+  const beside = placed
+    .filter((m) => !inView.includes(m) && (m.name || stuck))
+    .toSorted((m, n) => Math.abs(m.aside) - Math.abs(n.aside));
+
+  const onFloor = inView.map(({ target, at, aside, metres, name, label }): Marker => {
+    const p = new Vector3(at.x * M, 0, at.y * M);
+    const distance = Math.hypot(metres, EYE_HEIGHT);
+    const close = -p.clone().applyMatrix4(camera.matrixWorldInverse).z < 0.3;
+    p.project(camera);
+    // Right in front of one's feet: at the lower edge, in the direction it lies.
+    if (close) p.set(Math.tan(aside) / Math.tan(halfView), -1, 0);
+    const across = Math.min(110, Math.max(24, (MARKER * height) / slope / distance));
+    return {
+      target,
+      name,
+      label,
+      style: {
+        left: `${within(((p.x + 1) / 2) * width, width)}px`,
+        top: `${within(((1 - p.y) / 2) * height, height)}px`,
+        zIndex: Math.max(1, 1000 - Math.round(distance * 10)),
+        "--across": `${across}px`,
+        // Seen at a slant, a disc is as flat as the view is shallow.
+        "--deep": `${Math.max(9, (across * EYE_HEIGHT) / distance)}px`,
+      },
+    };
+  });
+  const atEdge = (["left", "right"] as const).flatMap((side) =>
+    beside
+      .filter((m) => m.aside < 0 === (side === "left"))
+      .map(({ target, name, label }, i): Marker => ({
+        target,
+        name: name ?? "Weiter",
+        label,
+        side,
+        style: { [side]: 0, top: `calc(50% + ${i * 3}rem)` },
+      })),
+  );
+  return [...onFloor, ...atEdge];
+});
 
 /** The room in focus, or else the one last looked at, or else the largest. */
 function startRoom(): Room | undefined {
@@ -84,8 +279,9 @@ const marked = computed(() =>
   selection.value?.kind === "furniture" ? selection.value.id : undefined,
 );
 
-function draw() {
+function draw(now: number) {
   if (!stage) return;
+  advance(now);
   built ??= buildPlanScene(plan.value, {
     style: plan.value.style ?? DEFAULT_STYLE,
     walls: "closed",
@@ -110,11 +306,19 @@ watch([position, gaze, fov, size], () => stage?.requestDraw());
 watch([plan, issues, marked], () => {
   built?.dispose();
   built = undefined;
-  // The room one stood in is gone.
-  if (!room.value) {
-    const next = startRoom();
-    if (next) standIn(next);
-  }
+  stage?.requestDraw();
+});
+// A changed plan can move the stops. One stays where one is and goes on from the nearest, unless
+// a piece now stands there or the room is gone.
+watch(plan, () => {
+  const inside = plan.value.rooms.find((r) => containsPoint(r.outline, position.value));
+  const nearest = nearestStop(stops.value, position.value, inside?.id);
+  if (!nearest) return;
+  walk = undefined;
+  walking.value = false;
+  stopId.value = nearest.id;
+  const blocked = plan.value.furniture.some((f) => containsPoint(footprint(f), position.value));
+  if (blocked || !inside) position.value = nearest.position;
   stage?.requestDraw();
 });
 
@@ -172,23 +376,35 @@ function pick(e: PointerEvent) {
     ),
     camera,
   );
-  const hit = ray.intersectObjects(built.targets(), false)[0]?.object.userData as Hit | undefined;
+  const first = ray.intersectObjects(built.targets(), false)[0];
+  const hit = first?.object.userData as Hit | undefined;
   selection.value = hit?.kind === "furniture" ? { ...hit } : undefined;
+  if (!first || !hit || hit.kind === "furniture" || !stop.value) return;
+
+  const door = stop.value.links.find((l) => hit.kind === "opening" && l.opening === hit.id);
+  const p = { x: first.point.x / M, y: first.point.z / M };
+  const onFloor = hit.kind === "room" && first.point.y < 0.01;
+  const target = door
+    ? stops.value.find((s) => s.id === door.to)
+    : onFloor && nearestStop(stops.value, p, hit.id);
+  if (target && target !== stop.value) goTo(target);
+  else if (!target) stepTowards(headingTo(position.value, p));
 }
 
-/** Arrow keys turn the head, unless a piece is selected: then they move it, as on the plan. */
+/** Arrow keys turn and walk, unless a piece is selected: then they move it, as on the plan. */
 function onKeyDown(e: KeyboardEvent) {
   const step = Math.PI / 24;
-  const turns: Record<string, [number, number]> = {
-    ArrowLeft: [-step, 0],
-    ArrowRight: [step, 0],
-    ArrowUp: [0, step],
-    ArrowDown: [0, -step],
+  const { yaw } = gaze.value;
+  const moves: Record<string, () => void> = {
+    ArrowLeft: () => (gaze.value = turnGaze(gaze.value, -step, 0)),
+    ArrowRight: () => (gaze.value = turnGaze(gaze.value, step, 0)),
+    ArrowUp: () => stepTowards(yaw),
+    ArrowDown: () => stepTowards(yaw + Math.PI),
   };
-  const turn = turns[e.key];
-  if (turn && !editor.selectedFurniture.value) {
+  const move = moves[e.key];
+  if (move && !editor.selectedFurniture.value) {
     e.preventDefault();
-    gaze.value = turnGaze(gaze.value, ...turn);
+    move();
   } else if (e.key === "+") zoomBy(1.25);
   else if (e.key === "-") zoomBy(1 / 1.25);
 }
@@ -228,7 +444,21 @@ onBeforeUnmount(() => {
       Dein Browser kann den Rundgang nicht zeigen, weil WebGL fehlt oder ausgeschaltet ist. Der
       Grundriss in 2D funktioniert weiter.
     </p>
-    <span v-else-if="room" class="caption">{{ room.name }}</span>
+    <template v-else>
+      <button
+        v-for="m in markers"
+        :key="m.target.id"
+        type="button"
+        :class="m.side ? ['signpost', m.side] : 'marker'"
+        :style="m.style"
+        :aria-label="m.label"
+        @click="goTo(m.target, !!m.side)"
+      >
+        <span v-if="m.name" class="sign">{{ m.name }}</span>
+        <i v-if="!m.side" />
+      </button>
+      <span v-if="room" class="caption">{{ room.name }}</span>
+    </template>
   </div>
 </template>
 
@@ -236,6 +466,9 @@ onBeforeUnmount(() => {
 .tour {
   position: absolute;
   inset: 0;
+  overflow: hidden;
+  /* Keeps the markers' order among themselves, below the stage's controls. */
+  isolation: isolate;
   user-select: none;
 }
 canvas {
@@ -253,6 +486,78 @@ canvas:focus-visible {
   outline: 3px solid var(--yellow);
   outline-offset: -3px;
 }
+/* Lies on the floor where it leads to; the sign of a door stands above it. */
+.marker {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  translate: -50% -50%;
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.marker i {
+  width: var(--across);
+  height: var(--deep);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+.marker:hover i {
+  background: var(--ink);
+}
+.marker .sign {
+  position: absolute;
+  bottom: calc(50% + var(--deep) / 2 + 0.35rem);
+}
+.sign {
+  padding: 0.2rem 0.5rem;
+  white-space: nowrap;
+  background: var(--paper);
+  border: var(--rule-thin);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+/* A way out of view: a sign at the edge one has to turn to, pointed that way. */
+.signpost {
+  position: absolute;
+  z-index: 1001;
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  max-width: 45%;
+  padding: 0;
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.signpost.right {
+  flex-direction: row-reverse;
+}
+.signpost::before {
+  content: "";
+  width: 0.7rem;
+  height: 1.25rem;
+  background: var(--ink);
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+.signpost.right::before {
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.signpost .sign {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.signpost:hover .sign,
+.marker:hover .sign {
+  background: var(--ink);
+  color: var(--paper);
+}
 .failed {
   position: absolute;
   top: 50%;
@@ -266,6 +571,7 @@ canvas:focus-visible {
 }
 .caption {
   position: absolute;
+  z-index: 1001;
   top: 1.25rem;
   left: 1.5rem;
   max-width: 40%;
