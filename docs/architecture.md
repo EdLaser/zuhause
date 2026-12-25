@@ -34,6 +34,7 @@ Bun workspace with its own `package.json`, `tsconfig.json` and the scripts
 - Geometry helpers check whether a piece fits inside a room (`fitsInside`) and
   which pieces overlap (`findCollisions`). `placementIssues` also reports pieces
   standing in a door's swing (`doorSwing`).
+- `walkSpace` and `walkBy` (`walk-space.ts`) say how far someone gets who walks through the rooms.
 - `tourStops` (`tour.ts`) works out where one can stand in each room and which spots are
   connected, for the room tour. Nothing of it is stored: it follows from rooms, openings and
   furniture. Stops stay clear of walls, furniture and open doors; rooms are only linked through
@@ -233,6 +234,13 @@ motion one is there at once. When the plan changes, one goes on from the nearest
 The room one is in is the editor's selected room, so the panel, the room lists and the map
 (`TourMap.vue`) follow; selecting another room there goes to it, on foot when `tourRoute` finds a
 way and otherwise directly.
+
+One can also walk freely: with W/A/S/D and the arrow keys, or on touch screens with a joystick
+(`TourStick.vue`, up walks and sideways turns). `steering.ts` collects both into one wish per frame.
+`walkBy` in `@zuhause/core` (`walk-space.ts`) moves a body of 40 cm across the plan: it slides along
+walls, open door leaves and furniture, and passes doors and doorways between rooms. Afterwards the
+nearest stop in a clear line is the one to go on from, so markers, map and links keep working. A
+click on any free spot of the floor in sight goes right there.
 
 Shared links open the tour as well: `/shared/<token>?view=tour&room=<id>`. "Teilen" copies such an
 address next to the plain link to view.

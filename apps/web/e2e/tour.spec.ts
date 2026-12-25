@@ -79,21 +79,27 @@ test("stand in a room and look around", async ({ page, project }) => {
 
   await page.keyboard.press("Escape");
   await expect(shelf).toBeHidden();
-  for (let i = 0; i < 12; i++) await view.press("ArrowRight");
-
-  // Dragged back by about the same angle, the shelf is in the middle again.
+  // Dragging the picture turns the head by about 90 degrees, there and back again.
   const box = (await view.boundingBox())!;
-  const [x, y] = [box.x + box.width * 0.1, box.y + box.height / 2];
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + (box.height * 90) / 65, y, { steps: 5 });
-  await page.mouse.up();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const quarter = (box.height * 90) / 65;
+  const drag = async (by: number) => {
+    await page.mouse.move(x - by / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(x + by / 2, y, { steps: 5 });
+    await page.mouse.up();
+  };
+  await drag(quarter / 2);
+  await drag(quarter / 2);
+  await drag(-quarter / 2);
+  await drag(-quarter / 2);
   await view.click();
   await expect(shelf).toBeVisible();
 
   // Turned away from it, a click in the middle meets something else.
   await page.keyboard.press("Escape");
-  for (let i = 0; i < 12; i++) await view.press("ArrowRight");
+  await drag(quarter / 2);
+  await drag(quarter / 2);
   await view.click();
   await expect(shelf).toBeHidden();
 });
@@ -114,10 +120,86 @@ test("walk through a door and back", async ({ page, project }) => {
   // Only rooms behind a door are offered as a way.
   await expect(page.getByRole("button", { name: "Zu Bad" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Zu Arbeitszimmer" })).toBeHidden();
-  // One looks into the room, so the door is behind: the arrow key leads back out.
-  await living.focus();
-  await page.keyboard.press("ArrowDown");
+  await page.getByRole("button", { name: "Zu Bad" }).click();
   await expect(page.getByRole("application", { name: "Rundgang, Bad" })).toBeVisible();
+});
+
+/** Two narrow rooms in a row, open to each other. */
+const row = {
+  rooms: ["Flur", "Diele"].map((name, i) => ({
+    id: name,
+    name,
+    outline: [
+      { x: 0, y: i * 3000 },
+      { x: 1500, y: i * 3000 },
+      { x: 1500, y: (i + 1) * 3000 },
+      { x: 0, y: (i + 1) * 3000 },
+    ],
+  })),
+  furniture: [],
+  openings: [
+    {
+      id: "passage",
+      kind: "passage",
+      room: "Flur",
+      edge: 2,
+      at: 750,
+      width: 1200,
+      height: 2100,
+      sill: 0,
+    },
+  ],
+};
+
+test("walk freely with the keyboard, as far as the walls allow", async ({ page, project }) => {
+  await page.request.patch(`${API}/projects/${project.id}`, { data: { plan: row } });
+  await page.goto(`/projects/${project.id}?view=tour&room=Flur`);
+  const hall = page.getByRole("application", { name: "Rundgang, Flur" });
+  const lobby = page.getByRole("application", { name: "Rundgang, Diele" });
+  await expect(hall).toBeVisible();
+  await expect(page.getByText("Gehen mit")).toBeVisible();
+
+  // One looks at the far end; backwards leads out through the opening, along the side wall.
+  await page.keyboard.down("s");
+  await expect(lobby).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.up("s");
+  await expect(page.getByText("Gehen mit")).toBeHidden();
+  // Signs and map carry on from there, and D has not started drawing a room.
+  await expect(page.getByRole("button", { name: "Zu Flur" })).toBeVisible();
+  await page.keyboard.press("d");
+  await expect(lobby).toBeVisible();
+
+  // Against the wall one stays in the room, however long one walks.
+  await page.keyboard.down("w");
+  await expect(hall).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(2500);
+  await page.keyboard.up("w");
+  await expect(hall).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zu Diele" })).toBeVisible();
+});
+
+test("on a touch screen a joystick walks", async ({ page, project, browser }) => {
+  await page.request.patch(`${API}/projects/${project.id}`, { data: { plan: row } });
+  const touch = await browser.newContext({
+    storageState: await page.context().storageState(),
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const phone = await touch.newPage();
+  await phone.goto(`/projects/${project.id}?view=tour&room=Flur`);
+  const stick = phone.getByRole("group", { name: /^Joystick/ });
+  const box = (await stick.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await phone.mouse.move(x, y);
+  await phone.mouse.down();
+  await phone.mouse.move(x, y + box.height / 2, { steps: 4 });
+  await expect(phone.getByRole("application", { name: "Rundgang, Diele" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await phone.mouse.up();
+  await expect(phone.getByRole("button", { name: "Zu Flur" })).toBeVisible();
+  await touch.close();
 });
 
 test("the map leads to every room, also without a door", async ({ page, project }) => {
