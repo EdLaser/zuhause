@@ -8,3 +8,15 @@ export function formatLength(mm: number): string {
 
 export const cmToMm = (cm: number) => Math.round(cm * 10);
 export const mmToCm = (mm: number) => mm / 10;
+
+/** Centimetres as people write them: with a decimal comma, empty when there is no value. */
+export const formatCm = (cm: number | null) => (cm === null ? "" : String(cm).replace(".", ","));
+
+/**
+ * Reads typed centimetres to the millimetre, with comma or point and an optional "cm";
+ * null when it is no number.
+ */
+export function parseCm(text: string): number | null {
+  const number = /^(\d+(?:[.,]\d+)?)\s*(?:cm)?$/i.exec(text.trim())?.[1];
+  return number === undefined ? null : Math.round(Number(number.replace(",", ".")) * 10) / 10;
+}
