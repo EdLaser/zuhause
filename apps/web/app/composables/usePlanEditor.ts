@@ -34,6 +34,8 @@ import type { InjectionKey } from "vue";
 /** Toolbar tools, plus the three floor plan scan tools the Vorlage panel starts. */
 export type Tool = "select" | "room" | "opening" | "furniture" | "measure" | "detect" | "align";
 export const SCAN_TOOLS: readonly Tool[] = ["measure", "detect", "align"];
+/** The plan from above, as a model in 3D, or from inside at eye level. */
+export type PlanView = "2d" | "3d" | "tour";
 export type Selection = { kind: "furniture" | "room" | "opening"; id: string } | undefined;
 export type SaveState = "saved" | "saving" | "unsaved" | "error" | "conflict";
 
@@ -75,17 +77,17 @@ export function usePlanEditor(project: Project, shareToken?: string) {
   const canvasSize = ref({ width: 800, height: 600 });
 
   // --- 3D view -----------------------------------------------------------------
-  const view = ref<"2d" | "3d">("2d");
+  const view = ref<PlanView>("2d");
   /** Second style shown next to the plan's own, to compare them. */
   const compareStyle = ref<StyleId>();
   /** Walls cut low to see into the rooms, or up to the ceiling. */
   const cutWalls = ref(true);
-  /** Plan point the 3D camera looks at; new pieces land there while in 3D. */
+  /** Plan point the 3D camera looks at; new pieces land there while in 3D or on the tour. */
   const focusPoint = ref<Point>();
   // Drawing and the floor plan template only exist on the 2D plan.
   watch(tool, (t) => ["room", "opening", ...SCAN_TOOLS].includes(t) && (view.value = "2d"));
   watch(view, (v) => {
-    if (v === "3d" && tool.value !== "furniture") tool.value = "select";
+    if (v !== "2d" && tool.value !== "furniture") tool.value = "select";
   });
   watch(
     () => plan.value.rooms.length,
@@ -193,7 +195,7 @@ export function usePlanEditor(project: Project, shareToken?: string) {
 
   function createFurniture(item: Omit<FurnitureItem, "id" | "position" | "rotation">) {
     const center =
-      (view.value === "3d" && focusPoint.value) ||
+      (view.value !== "2d" && focusPoint.value) ||
       toWorld(viewport.value, { x: canvasSize.value.width / 2, y: canvasSize.value.height / 2 });
     const full: FurnitureItem = {
       ...item,

@@ -7,17 +7,18 @@ import {
   planBounds,
   type StyleId,
 } from "@zuhause/core";
-import { PCFShadowMap, PerspectiveCamera, Raycaster, Vector2, Vector3, WebGLRenderer } from "three";
+import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Vec3 } from "~/utils/camera";
+import { EYE_HEIGHT } from "~/utils/look-around";
 import { buildPlanScene, CUT_HEIGHT, type Hit, type PlanScene } from "~/utils/plan-scene";
+import { createSceneStage, type SceneStage } from "~/utils/scene-stage";
 
 const editor = useEditor();
 const { plan, selection, issues, compareStyle, cutWalls, focusPoint } = editor;
 
 const FOV = 40;
 const EYE_FOV = 65;
-const EYE_HEIGHT = 1.6;
 const CLICK_TOLERANCE_PX = 5;
 /** Height of the button rows on a narrow stage. */
 const CONTROLS_PX = 56;
@@ -43,38 +44,35 @@ const panes = computed(() => {
     : [0, 1].map((i) => ({ x: (width / 2) * i, y: 0, width: width / 2, height }));
 });
 
-let renderer: WebGLRenderer | undefined;
+let stage: SceneStage | undefined;
 let controls: OrbitControls | undefined;
-let observer: ResizeObserver | undefined;
 let scenes: PlanScene[] = [];
-let frame = 0;
 let dirty = true;
 const camera = new PerspectiveCamera(FOV, 1, 0.05, 500);
 
 // --- drawing: only when something changed -------------------------------------------------
 function requestDraw(rebuild = false) {
   dirty ||= rebuild;
-  frame ||= requestAnimationFrame(draw);
+  stage?.requestDraw();
 }
 
 function rebuildScenes() {
   for (const s of scenes) s.dispose();
-  const css = getComputedStyle(canvas.value!);
   scenes = styles.value.map((style) =>
     buildPlanScene(plan.value, {
       style,
-      cutWalls: cutWalls.value,
+      walls: cutWalls.value ? "cut" : "full",
       invalid: new Set(issues.value.keys()),
       selected: selection.value,
-      cssColor: (property) => css.getPropertyValue(property).trim(),
+      cssColor: stage!.cssColor,
     }),
   );
   dirty = false;
 }
 
 function draw() {
-  frame = 0;
-  if (!renderer) return;
+  if (!stage) return;
+  const { renderer } = stage;
   if (dirty) rebuildScenes();
   const { height } = size.value;
   renderer.setScissorTest(false);
@@ -85,12 +83,12 @@ function draw() {
     if (!scene) return;
     // WebGL counts from the bottom edge.
     const box = [pane.x, height - pane.y - pane.height, pane.width, pane.height] as const;
-    renderer!.setViewport(...box);
-    renderer!.setScissor(...box);
+    renderer.setViewport(...box);
+    renderer.setScissor(...box);
     camera.aspect = pane.width / pane.height;
     camera.updateProjectionMatrix();
     scene.faceCamera(camera);
-    renderer!.render(scene.scene, camera);
+    renderer.render(scene.scene, camera);
   });
 }
 
@@ -240,33 +238,18 @@ function onKeyDown(e: KeyboardEvent) {
 onMounted(() => {
   const el = canvas.value!;
   try {
-    renderer = new WebGLRenderer({ canvas: el, antialias: true });
+    stage = createSceneStage(el, { resized: (s) => (size.value = s), draw });
   } catch {
     failed.value = true;
     return;
   }
-  renderer.setClearColor(getComputedStyle(el).getPropertyValue("--ground").trim());
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
-
   controls = new OrbitControls(camera, el);
   controls.maxPolarAngle = Math.PI / 2 - 0.02;
   controls.minDistance = 0.3;
   controls.maxDistance = 200;
   controls.addEventListener("change", onMove);
 
-  const resize = () => {
-    const { width, height } = el.parentElement!.getBoundingClientRect();
-    if (!width || !height) return;
-    size.value = { width, height };
-    renderer!.setSize(width, height, false);
-    requestDraw();
-  };
-  resize();
   overview();
-  observer = new ResizeObserver(resize);
-  observer.observe(el.parentElement!);
 });
 
 watch([plan, selection, issues, styles, cutWalls], () => requestDraw(true));
@@ -277,12 +260,10 @@ watch(
 );
 
 onBeforeUnmount(() => {
-  cancelAnimationFrame(frame);
-  observer?.disconnect();
   controls?.dispose();
   for (const s of scenes) s.dispose();
-  renderer?.dispose();
-  renderer = undefined;
+  stage?.dispose();
+  stage = undefined;
 });
 </script>
 

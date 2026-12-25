@@ -176,7 +176,7 @@ watch(tool, async (t, before) => {
 
 <template>
   <aside class="sidebar">
-    <section v-if="view === '3d' && !readonly" class="sec" aria-labelledby="look-title">
+    <section v-if="view !== '2d' && !readonly" class="sec" aria-labelledby="look-title">
       <h2 id="look-title" class="sec-title">Stil und Material</h2>
       <EditorLookPanel />
     </section>

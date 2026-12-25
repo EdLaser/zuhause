@@ -10,7 +10,7 @@ import {
 } from "@zuhause/core";
 
 const editor = useEditor();
-const { plan, compareStyle, cutWalls, selectedFurniture, focusRoom } = editor;
+const { plan, view, compareStyle, cutWalls, selectedFurniture, focusRoom } = editor;
 
 const current = computed(() => plan.value.style ?? DEFAULT_STYLE);
 const styles = (Object.keys(STYLES) as StyleId[]).map((id) => ({
@@ -106,10 +106,11 @@ function setCeiling(cm: number | null) {
       </li>
     </ul>
 
-    <Field label="Vergleichen mit">
+    <!-- Comparing and cutting walls need a view from outside. -->
+    <Field v-if="view === '3d'" label="Vergleichen mit">
       <Select v-model="compareModel" :options="compareOptions" aria-label="Vergleichen mit" />
     </Field>
-    <Button v-if="compareStyle" @click="takeCompared()"
+    <Button v-if="view === '3d' && compareStyle" @click="takeCompared()"
       >„{{ STYLE_LABELS[compareStyle] }}“ übernehmen</Button
     >
 
@@ -137,6 +138,7 @@ function setCeiling(cm: number | null) {
     <h3>Wände im ganzen Plan</h3>
     <div class="pair walls">
       <ToggleGroup
+        v-if="view === '3d'"
         v-model="wallsModel"
         :options="wallOptions"
         type="single"

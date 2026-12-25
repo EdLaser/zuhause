@@ -14,6 +14,7 @@ import {
   type StyleId,
 } from "@zuhause/core";
 import {
+  BackSide,
   BoxGeometry,
   BufferGeometry,
   CanvasTexture,
@@ -26,6 +27,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  PlaneGeometry,
   RepeatWrapping,
   Scene,
   ShapeUtils,
@@ -244,6 +246,14 @@ function boxGeometry(w: number, h: number, d: number): BoxGeometry {
   return g;
 }
 
+/** An upright sheet facing +z, with texture coordinates in metres. */
+function sheetGeometry(w: number, h: number): PlaneGeometry {
+  const g = new PlaneGeometry(w, h);
+  const uv = g.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w, uv.getY(i) * h);
+  return g;
+}
+
 /** The twelve edges of a box from `min` to `max`, as pairs of points. */
 function boxEdges(min: Vector3, max: Vector3, matrix: Matrix4): number[] {
   const corner = (i: number) =>
@@ -261,8 +271,11 @@ function boxEdges(min: Vector3, max: Vector3, matrix: Matrix4): number[] {
 
 export interface PlanSceneOptions {
   style: StyleId;
-  /** Walls cut at `CUT_HEIGHT` instead of reaching the ceiling. */
-  cutWalls: boolean;
+  /**
+   * How walls are shown: cut at `CUT_HEIGHT` or up to the ceiling, both leaving out those turned
+   * away from the camera, or `closed`: all of them and the ceilings, for a camera inside.
+   */
+  walls: "cut" | "full" | "closed";
   /** Pieces that do not fit: hatched and heavily outlined, as on the 2D plan. */
   invalid: ReadonlySet<string>;
   selected?: Hit;
@@ -272,7 +285,7 @@ export interface PlanSceneOptions {
 
 export interface PlanScene {
   scene: Scene;
-  /** Shows only the walls that face the camera, so one always looks into the rooms. */
+  /** Shows only the walls that face the camera, so one always looks into the rooms. Closed rooms keep all. */
   faceCamera: (camera: Camera) => void;
   /** What can be picked with a ray, walls in front included. */
   targets: () => Object3D[];
@@ -371,7 +384,8 @@ export function buildPlanScene(plan: Plan, options: PlanSceneOptions): PlanScene
 
   // --- walls ---
   const height = (plan.ceilingHeight ?? DEFAULT_CEILING_HEIGHT) * M;
-  const wallHeight = options.cutWalls ? Math.min(CUT_HEIGHT * M, height) : height;
+  const closed = options.walls === "closed";
+  const wallHeight = options.walls === "cut" ? Math.min(CUT_HEIGHT * M, height) : height;
   // Pushed further back than the wall's face in front of it, so the face always wins.
   const section = keep(
     new MeshBasicMaterial({
@@ -381,6 +395,15 @@ export function buildPlanScene(plan: Plan, options: PlanSceneOptions): PlanScene
       polygonOffsetUnits: 4,
     }),
   );
+  if (closed) {
+    const ceiling = surface(WALLS.white, 0.96);
+    // Seen from below, so facing down.
+    ceiling.side = BackSide;
+    for (const room of plan.rooms)
+      scene.add(new Mesh(floorGeometry(room.outline, height), ceiling));
+  }
+  /** What shows where a wall is cut: ink in a section, nothing unusual when standing inside. */
+  const cutFace = (finish: Material) => (closed ? finish : section);
   const walls: { group: Group; faces: Object3D[]; at: Vector3; inward: Vector3 }[] = [];
   const wallMaterials = plan.rooms.map((room) => surface(WALLS[roomLook(style, room).wall]));
   for (const panel of wallPanels(plan.rooms.map((r) => r.outline))) {
@@ -418,23 +441,30 @@ export function buildPlanScene(plan: Plan, options: PlanSceneOptions): PlanScene
     /** A solid piece of wall: finish in front, ink where it is cut, finish around openings. */
     const piece = (x0: number, x1: number, y0: number, y1: number) => {
       if (x1 - x0 < 1e-4 || y1 - y0 < 1e-4) return;
-      const face = new Mesh(boxGeometry(x1 - x0, y1 - y0, 0.002), wallMaterial);
-      face.position.set((x0 + x1) / 2, (y0 + y1) / 2, -0.001);
+      // Between two rooms on one line both faces show: each is a sheet seen from its own side only.
+      const sheet = closed && panel.shared;
+      const face = new Mesh(
+        sheet ? sheetGeometry(x1 - x0, y1 - y0) : boxGeometry(x1 - x0, y1 - y0, 0.002),
+        wallMaterial,
+      );
+      face.position.set((x0 + x1) / 2, (y0 + y1) / 2, sheet ? 0 : -0.001);
       face.receiveShadow = true;
       face.userData = { kind: "room", id: room.id } satisfies Hit;
+      group.add(face);
+      faces.push(face);
+      if (sheet) return;
       const left = x0 > start ? x0 : x0 - before;
       const rightEnd = x1 < end ? x1 : x1 + after;
       const body = new Mesh(new BoxGeometry(rightEnd - left, y1 - y0, thickness), [
-        x1 < end ? wallMaterial : section,
-        x0 > start ? wallMaterial : section,
-        y1 < wallHeight ? wallMaterial : section,
+        x1 < end ? wallMaterial : cutFace(wallMaterial),
+        x0 > start ? wallMaterial : cutFace(wallMaterial),
+        y1 < wallHeight ? wallMaterial : cutFace(wallMaterial),
         wallMaterial,
-        section,
-        section,
+        cutFace(wallMaterial),
+        cutFace(wallMaterial),
       ]);
       body.position.set((left + rightEnd) / 2, (y0 + y1) / 2, -0.003 - thickness / 2);
-      group.add(face, body);
-      faces.push(face);
+      group.add(body);
     };
     const faces: Mesh[] = [];
     const outlines: number[] = [];
@@ -690,6 +720,7 @@ export function buildPlanScene(plan: Plan, options: PlanSceneOptions): PlanScene
   return {
     scene,
     faceCamera(camera) {
+      if (closed) return;
       for (const { group, at, inward } of walls)
         group.visible = toCamera.copy(camera.position).sub(at).dot(inward) > 0;
     },

@@ -208,6 +208,16 @@ view is first opened (`/projects/<id>?view=3d` opens it directly).
 - **Comparing** draws the plan twice, in two styles, with one shared camera. Which
   style is compared is a view setting and not saved.
 
+## Room tour
+
+"Rundgang" (`TourScene.vue`, `/projects/<id>?view=tour`, optionally with `&room=<id>`) shows the
+same scene from inside, at an eye height of 1.6 m. The camera stands still and turns its head
+(`look-around.ts`): dragging pulls the picture along, two fingers or the wheel narrow the field of
+view. `buildPlanScene` closes the rooms for it (`walls: "closed"`): every wall stands, also those
+turned away from the camera, and rooms get a ceiling. Where two rooms share one line, each room's
+wall is a sheet only visible from its own side. Both 3D views draw through `scene-stage.ts`, which
+owns the renderer, the canvas size and drawing on demand.
+
 ## UI components and design
 
 - Controls come from [akaza-ui](https://akaza-ui.com), a headless Vue library
@@ -224,7 +234,7 @@ view is first opened (`/projects/<id>?view=3d` opens it directly).
   `@zuhause/core`, which measures overlaps and protrusions in millimetres, and
   are phrased by `apps/web/app/utils/verdict.ts`.
 - Editor deep links: `/projects/<id>?piece=<id>` or `?room=<id>` select on load,
-  `?view=3d` opens the 3D view.
+  `?view=3d` and `?view=tour` open those views.
 
 ## Installable app (PWA)
 
