@@ -9,3 +9,6 @@
 *.webp binary
 *.ktx2 binary
 *.hdr  binary
+
+# Windows launcher of the impeccable skill, which needs CRLF as shipped
+.claude/skills/impeccable/scripts/impeccable.cmd text eol=crlf
