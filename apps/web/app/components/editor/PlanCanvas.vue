@@ -2,13 +2,18 @@
 import {
   area,
   containsPoint,
+  doorSwing,
   footprint,
   outerWalls,
+  placeOpening,
+  replaceOpening,
+  roomEdge,
   planToUnderlay,
   snapAngle,
   snapPoint,
   underlayToPlan,
   type FurnitureItem,
+  type Opening,
   type Plan,
   type Point,
 } from "@zuhause/core";
@@ -103,10 +108,76 @@ const blocks = computed(() =>
   })),
 );
 
+// --- doors and windows (screen space, so their symbols stay legible at any zoom) -------------
+/** How far from a wall the pointer still reaches it, in pixels. */
+const WALL_REACH_PX = 40;
+
+const line = (p: Point, q: Point) => `M${p.x} ${p.y}L${q.x} ${q.y}`;
+
+/** Plan symbol of a door or window: the gap in the wall, and the door with its swing. */
+function openingSymbol(opening: Opening) {
+  const placed = placeOpening(plan.value.rooms, opening);
+  if (!placed) return undefined;
+  const { inward, gap } = placed;
+  const a = screen(placed.a);
+  const b = screen(placed.b);
+  const depth = gap * viewport.value.scale;
+  /** A point `by` pixels into the room from `p`; negative values go through the wall. */
+  const off = (p: Point, by: number) => ({ x: p.x + inward.x * by, y: p.y + inward.y * by });
+  const [front, back] = [4, -depth - 4];
+  const middle = -depth / 2;
+  const swing = doorSwing(plan.value.rooms, opening);
+  const leaf =
+    swing &&
+    (() => {
+      const [hinge, open] = [screen(swing[0]!), screen(swing[1]!)];
+      // Drawn over the room it opens into, in that room's ink.
+      const centre = swing[Math.floor(swing.length / 2)]!;
+      const index = plan.value.rooms.findIndex((r) => containsPoint(r.outline, centre));
+      return {
+        door: line(hinge, open),
+        arc: pointsAttr(swing.slice(1).map(screen)),
+        ink: index < 0 ? "var(--ink)" : roomPlane(index).ink,
+      };
+    })();
+  return {
+    id: opening.id,
+    gap: pointsAttr([off(a, front), off(b, front), off(b, back), off(a, back)]),
+    jambs: line(off(a, front), off(a, back)) + line(off(b, front), off(b, back)),
+    glass:
+      opening.kind === "window"
+        ? line(off(a, front), off(b, front)) +
+          line(off(a, middle), off(b, middle)) +
+          line(off(a, back), off(b, back))
+        : undefined,
+    leaf,
+    reach: line(off(a, middle), off(b, middle)),
+  };
+}
+const openingSymbols = computed(() =>
+  (plan.value.openings ?? []).flatMap((o) => openingSymbol(o) ?? []),
+);
+/** What a click would place, drawn dashed. */
+const newOpening = computed(() => {
+  if (tool.value !== "opening" || !cursor.value || !worldFree.value || drag) return undefined;
+  const opening = editor.newOpeningAt(worldFree.value, WALL_REACH_PX / viewport.value.scale);
+  return opening && openingSymbol(opening);
+});
+const openingNote = ref<string>();
+
+function addOpeningAt(e: PointerEvent) {
+  const opening = editor.newOpeningAt(worldPoint(e), WALL_REACH_PX / viewport.value.scale);
+  openingNote.value = opening
+    ? undefined
+    : "Hier passt nichts hin. Klick auf eine Wand, die lang genug und dort noch frei ist.";
+  if (opening) editor.createOpening(opening);
+}
+
 // --- interaction ---------------------------------------------------------------------
 type Drag =
   | { kind: "pan"; start: Point; offset: Point }
   | { kind: "furniture"; id: string; start: Point; origin: Point; before: Plan }
+  | { kind: "opening"; opening: Opening; start: Point; moved: boolean; before: Plan }
   | { kind: "underlay"; start: Point; origin: Point; before: Plan };
 let drag: Drag | undefined;
 
@@ -151,6 +222,13 @@ function onPointerDown(e: PointerEvent) {
     };
     return;
   }
+  if (kind === "opening" && id) {
+    selection.value = { kind: "opening", id };
+    const opening = plan.value.openings!.find((o) => o.id === id)!;
+    drag = { kind: "opening", opening, start: screenPoint(e), moved: false, before: plan.value };
+    return;
+  }
+  if (tool.value === "opening") return addOpeningAt(e);
   selection.value = kind === "room" && id ? { kind: "room", id } : undefined;
   startPan(e);
 }
@@ -180,6 +258,16 @@ function onPointerMove(e: PointerEvent) {
     return;
   }
   const world = worldPoint(e);
+  if (drag.kind === "opening") {
+    const p = screenPoint(e);
+    // A click must not shift it: it only follows once the pointer has clearly moved.
+    drag.moved ||= Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > 4;
+    const next = drag.moved && editor.openingAt(drag.opening, world, 100 / viewport.value.scale);
+    if (!next) return;
+    drag.opening = next;
+    editor.preview(replaceOpening(plan.value, next));
+    return;
+  }
   const moved = {
     x: drag.origin.x + world.x - drag.start.x,
     y: drag.origin.y + world.y - drag.start.y,
@@ -200,7 +288,7 @@ function onPointerMove(e: PointerEvent) {
 }
 
 function onPointerUp() {
-  if (drag?.kind === "furniture" || drag?.kind === "underlay") editor.commitFrom(drag.before);
+  if (drag && drag.kind !== "pan") editor.commitFrom(drag.before);
   drag = undefined;
   dragging.value = undefined;
 }
@@ -278,7 +366,7 @@ async function detectRoom(e: PointerEvent) {
       "Die Vorlage konnte nicht ausgewertet werden. Zeichne den Raum mit „Raum zeichnen“ nach.",
   }[result.reason];
 }
-watch(tool, () => (scan.note.value = undefined));
+watch(tool, () => (scan.note.value = openingNote.value = undefined));
 
 const scanHint = computed(() => {
   if (tool.value === "measure")
@@ -326,11 +414,13 @@ function onKeyDown(e: KeyboardEvent) {
     return (measure.value = []);
   if (tool.value === "measure" && e.key === "Backspace")
     return (measure.value = measure.value.slice(0, -1));
-  if (SCAN_TOOLS.includes(tool.value) && e.key === "Escape") return (tool.value = "select");
+  if ((tool.value === "opening" || SCAN_TOOLS.includes(tool.value)) && e.key === "Escape")
+    return (tool.value = "select");
   if (e.key === "Escape") return (selection.value = undefined);
   if (e.key === "Delete" || e.key === "Backspace") return editor.deleteSelected();
   if (key === "r" && !mod) return editor.rotateSelected(e.shiftKey ? -90 : 90);
   if (key === "d" && !mod) return (tool.value = "room");
+  if (key === "t" && !mod) return (tool.value = "opening");
   if (key === "m" && !mod) {
     // Keep the letter out of the name field the tool focuses.
     e.preventDefault();
@@ -338,6 +428,7 @@ function onKeyDown(e: KeyboardEvent) {
   }
 
   const item = editor.selectedFurniture.value;
+  const opening = editor.selectedOpening.value;
   const arrows: Record<string, Point> = {
     ArrowUp: { x: 0, y: -1 },
     ArrowDown: { x: 0, y: 1 },
@@ -345,9 +436,18 @@ function onKeyDown(e: KeyboardEvent) {
     ArrowRight: { x: 1, y: 0 },
   };
   const dir = arrows[e.key];
+  const step = e.shiftKey ? 100 : 10;
+  if (opening && dir) {
+    e.preventDefault();
+    const room = plan.value.rooms.find((r) => r.id === opening.room);
+    const along = room && roomEdge(room, opening.edge)?.along;
+    // Doors and windows only move along their wall.
+    const by = along ? Math.round(along.x * dir.x + along.y * dir.y) * step : 0;
+    if (by) editor.changeOpening(opening.id, { at: Math.max(0, opening.at + by) });
+    return;
+  }
   if (item && dir) {
     e.preventDefault();
-    const step = e.shiftKey ? 100 : 10;
     editor.changeFurniture(item.id, {
       position: { x: item.position.x + dir.x * step, y: item.position.y + dir.y * step },
     });
@@ -361,8 +461,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeyDown));
 const labelBox = (name: string) => ({ w: Math.max(name.length * 9.5, 64) + 12, h: 46 });
 
 /** Screen box of every piece including its extrusion, for keeping labels off furniture. */
-const pieceBoxes = computed(() =>
-  plan.value.furniture.map((item) => {
+const pieceBoxes = computed(() => [
+  ...plan.value.furniture.map((item) => {
     const pts = footprint(item).map(screen);
     const o = item.dimensions.height * EXTRUSION * viewport.value.scale;
     return {
@@ -373,7 +473,20 @@ const pieceBoxes = computed(() =>
       maxY: Math.max(...pts.map((p) => p.y)),
     };
   }),
-);
+  // Door swings are kept clear of labels like furniture.
+  ...(plan.value.openings ?? []).flatMap((o) => {
+    const pts = doorSwing(plan.value.rooms, o)?.map(screen);
+    if (!pts) return [];
+    const [xs, ys] = [pts.map((p) => p.x), pts.map((p) => p.y)];
+    return {
+      id: o.id,
+      minX: Math.min(...xs),
+      maxX: Math.max(...xs),
+      minY: Math.min(...ys),
+      maxY: Math.max(...ys),
+    };
+  }),
+]);
 /** True when the screen box centred on (cx, cy) touches no piece (other than `except`). */
 const free = (cx: number, cy: number, box: { w: number; h: number }, except?: string) =>
   pieceBoxes.value.every(
@@ -387,13 +500,24 @@ const free = (cx: number, cy: number, box: { w: number; h: number }, except?: st
 const insideRoom = (outline: Point[], p: Point) =>
   containsPoint(outline, toWorld(viewport.value, p));
 
-/** Wall lengths of the selected room, set just inside each wall in the plane's own ink. */
+/**
+ * Wall lengths of the selected room, or the wall left and right of the selected door or window,
+ * set just inside each wall in the plane's own ink.
+ */
 const edgeLabels = computed(() => {
-  const room = editor.selectedRoom.value;
+  const opening = editor.selectedOpening.value;
+  const room = editor.selectedRoom.value ?? (opening && editor.focusRoom.value);
   if (!room) return [];
   const ink = roomPlane(plan.value.rooms.indexOf(room)).ink;
-  return room.outline.map((a, i) => {
-    const b = room.outline[(i + 1) % room.outline.length]!;
+  const corner = (i: number) => room.outline[i % room.outline.length]!;
+  const placed = opening && placeOpening(plan.value.rooms, opening);
+  const stretches: [Point, Point][] = placed
+    ? [
+        [corner(opening.edge), placed.a],
+        [placed.b, corner(opening.edge + 1)],
+      ]
+    : room.outline.map((a, i) => [a, corner(i + 1)]);
+  const labels = stretches.map(([a, b]) => {
     const sa = screen(a);
     const sb = screen(b);
     const len = Math.hypot(sb.x - sa.x, sb.y - sa.y) || 1;
@@ -407,8 +531,12 @@ const edgeLabels = computed(() => {
     const at = insideRoom(room.outline, inward)
       ? inward
       : { x: mid.x - n.x * gap, y: mid.y - n.y * gap };
-    return { at, box, text, ink };
+    return { at, box, text, ink, room: len };
   });
+  // Next to an opening a label is left out where the stretch or furniture leaves no space.
+  return placed
+    ? labels.filter((l) => l.room > l.box.w && free(l.at.x, l.at.y, l.box, opening.id))
+    : labels;
 });
 
 const roomLabels = computed(() => {
@@ -430,8 +558,24 @@ const roomLabels = computed(() => {
       { x: maxX - inset.x, y: maxY - inset.y },
       { x: minX + inset.x, y: minY + inset.y },
       { x: maxX - inset.x, y: minY + inset.y },
+      // Furniture and door swings in all the usual spots: try the rest of the room.
+      ...[0.5, 0.3, 0.7, 0.15, 0.85].flatMap((fy) =>
+        [0.5, 0.3, 0.7, 0.15, 0.85].map((fx) => ({
+          x: minX + inset.x + (maxX - minX - 2 * inset.x) * fx,
+          y: minY + inset.y + (maxY - minY - 2 * inset.y) * fy,
+        })),
+      ),
     ];
-    const inside = (p: Point) => containsPoint(room.outline, toWorld(v, p));
+    // The whole label has to be inside: in an L-shaped room its middle alone is not enough.
+    const inside = (p: Point) =>
+      [-1, 1].every((sx) =>
+        [-1, 1].every((sy) =>
+          containsPoint(
+            room.outline,
+            toWorld(v, { x: p.x + (sx * box.w) / 2, y: p.y + (sy * box.h) / 2 }),
+          ),
+        ),
+      );
     // No free spot (small room at this zoom): leave the label out rather than cover furniture;
     // the room is still named in the room list and the room switcher.
     const clearOfWalls = (c: Point) =>
@@ -626,6 +770,32 @@ const isSelectedRoom = (id: string) =>
       />
     </g>
 
+    <g
+      v-for="o in openingSymbols"
+      :key="o.id"
+      class="opening"
+      :class="{ selected: selection?.kind === 'opening' && selection.id === o.id }"
+      data-kind="opening"
+      :data-id="o.id"
+    >
+      <path :d="o.reach" class="reach" />
+      <polygon :points="o.gap" class="gap" />
+      <path :d="o.jambs" class="jambs" />
+      <path v-if="o.glass" :d="o.glass" class="glass" />
+      <g v-if="o.leaf" :style="{ stroke: o.leaf.ink }" class="leaf">
+        <polyline :points="o.leaf.arc" />
+        <path :d="o.leaf.door" class="door" />
+      </g>
+    </g>
+    <g v-if="newOpening" class="opening new">
+      <polygon :points="newOpening.gap" class="gap" />
+      <path v-if="newOpening.glass" :d="newOpening.glass" class="glass" />
+      <g v-if="newOpening.leaf" :style="{ stroke: newOpening.leaf.ink }" class="leaf">
+        <polyline :points="newOpening.leaf.arc" />
+        <path :d="newOpening.leaf.door" class="door" />
+      </g>
+    </g>
+
     <g class="labels">
       <g v-for="label in roomLabels" :key="label.id" :style="{ fill: label.ink }">
         <text :x="label.at.x" :y="label.at.y - 10" class="room-name">{{ label.name }}</text>
@@ -678,6 +848,15 @@ const isSelectedRoom = (id: string) =>
     }}
     <span>Esc bricht ab · Alt ohne Raster</span>
   </p>
+  <p
+    v-else-if="tool === 'opening'"
+    class="hint"
+    :class="{ 'wide-only': !openingNote }"
+    role="status"
+  >
+    {{ openingNote ?? "Wähl eine Größe und klick auf die Wand, in die sie gehört." }}
+    <span>Esc beendet</span>
+  </p>
   <p v-else-if="scanHint" class="hint" role="status">
     {{ scanHint.text }}
     <span v-if="scanHint.aside">{{ scanHint.aside }}</span>
@@ -709,6 +888,10 @@ const isSelectedRoom = (id: string) =>
     max-width: calc(100% - 1.5rem);
     font-size: 0.8125rem;
   }
+  /* The sizes right below say what to do; the hint would only cover walls to tap on. */
+  .hint.wide-only {
+    display: none;
+  }
   .hint span {
     display: block;
     margin-left: 0;
@@ -726,6 +909,49 @@ const isSelectedRoom = (id: string) =>
 .canvas.tool-measure,
 .canvas.tool-detect {
   cursor: crosshair;
+}
+.canvas.tool-opening {
+  cursor: crosshair;
+}
+/* Doors and windows are gaps in the wall: paper, closed by ink lines. */
+.opening {
+  cursor: move;
+}
+.opening .gap {
+  fill: var(--paper);
+}
+.opening .reach {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 24;
+}
+.opening .jambs,
+.opening .glass {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.25;
+}
+.opening .leaf {
+  fill: none;
+  stroke-width: 1.25;
+  pointer-events: none;
+}
+.opening .door {
+  stroke-width: 3;
+}
+.opening.selected .gap {
+  fill: var(--yellow);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+/* Not placed yet, so dashed like every other live line. */
+.opening.new {
+  pointer-events: none;
+}
+.opening.new .gap {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
 }
 .canvas.tool-align {
   cursor: move;

@@ -18,6 +18,8 @@ export interface FurnitureLook {
 export interface Style {
   floor: FloorFinish;
   wall: WallFinish;
+  /** Doors and the frames of doors and windows. */
+  door: FurnitureFinish;
   furniture: Record<FurnitureCategory, FurnitureLook>;
 }
 
@@ -29,6 +31,7 @@ export const STYLES: Record<StyleId, Style> = {
   drawing: {
     floor: "plane",
     wall: "white",
+    door: "white",
     furniture: {
       seating: WHITE,
       beds: WHITE,
@@ -41,6 +44,7 @@ export const STYLES: Record<StyleId, Style> = {
   nordic: {
     floor: "oak",
     wall: "white",
+    door: "white",
     furniture: {
       seating: { main: "grey-fabric", accent: "oak" },
       beds: { main: "oak", accent: "linen" },
@@ -53,6 +57,7 @@ export const STYLES: Record<StyleId, Style> = {
   natural: {
     floor: "carpet",
     wall: "sage",
+    door: "oak",
     furniture: {
       seating: { main: "linen", accent: "oak" },
       beds: { main: "oak", accent: "linen" },
@@ -65,6 +70,7 @@ export const STYLES: Record<StyleId, Style> = {
   classic: {
     floor: "herringbone",
     wall: "cream",
+    door: "white",
     furniture: {
       seating: { main: "green-velvet", accent: "walnut" },
       beds: { main: "walnut", accent: "linen" },
@@ -77,6 +83,7 @@ export const STYLES: Record<StyleId, Style> = {
   industrial: {
     floor: "concrete",
     wall: "grey",
+    door: "black",
     furniture: {
       seating: { main: "cognac-leather", accent: "black" },
       beds: { main: "black", accent: "grey-fabric" },

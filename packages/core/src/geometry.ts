@@ -282,7 +282,7 @@ export interface WallPanel extends WallStretch {
 }
 
 /** Distance from `p` along `dir` to the segment, or undefined when the ray misses it. */
-function rayDistance(p: Point, dir: Point, s: Segment): number | undefined {
+export function rayDistance(p: Point, dir: Point, s: Segment): number | undefined {
   const e = { x: s.b.x - s.a.x, y: s.b.y - s.a.y };
   const det = e.x * dir.y - e.y * dir.x;
   if (Math.abs(det) < EPSILON) return undefined;

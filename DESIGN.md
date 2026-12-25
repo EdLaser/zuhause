@@ -251,7 +251,7 @@ Ruled paper cells, not pills.
 
 ### Tool Segments
 
-The toolbar's ToggleGroup: Auswählen, Raum zeichnen, Möbel. Full-height cells of the bar itself, divided by 1px ink rules with no frame; the pressed tool (`aria-pressed="true"`) fills its whole cell in Dessau Yellow. Rückgängig and Wiederholen continue the same cells. On phones the tools and Rückgängig form a second row of equal 44px cells under a 1px rule, with the room tool shortened to Raum.
+The toolbar's ToggleGroup: Auswählen, Raum zeichnen, Tür/Fenster, Möbel. Full-height cells of the bar itself, divided by 1px ink rules with no frame; the pressed tool (`aria-pressed="true"`) fills its whole cell in Dessau Yellow. Rückgängig and Wiederholen continue the same cells. On phones the tools and Rückgängig form a second row of equal 44px cells under a 1px rule, with the room tool shortened to Raum.
 
 ### Inputs and Number Fields
 
@@ -277,6 +277,12 @@ A white top face over grey side faces, extruded up-right by height, with the rea
 ### Room Plane (on the plan)
 
 A flat fill from the plane sequence (Dessau Yellow, Bauhaus Blue, Plan Red, Concrete Grey, Paper), assigned in drawing order. Inner walls are 1.5px ink lines (3.5px when selected) and the apartment's outer walls 6px, all drawn above the furniture. The room's name and area are placed at the first spot clear of furniture and wall labels, or left out. The selected room shows its wall lengths just inside each wall.
+
+### Doors and Windows (on the plan)
+
+Gaps in the wall, drawn in screen space so they stay legible at any zoom: a paper band across the wall, closed by ink lines. A window has three parallel lines; a door has its leaf (3px) and swing arc (1.25px) in the ink of the room it opens into; a doorway is the bare gap. Before placing, the symbol follows the pointer along the wall with a dashed outline. Selected, the band fills Dessau Yellow and the remaining wall is measured to the corners on both sides.
+
+The tool "Tür, Fenster" raises a grid of common sizes; the chosen size turns ink. The inspector has width, height, sill ("Brüstung") and the distance to the corner, as one measures with a tape. A change that does not fit is refused with the reason in a 2px ink frame. Furniture in a door's swing gets the misfit verdict with its measurement ("Steht 13 cm im Schwenkbereich einer Tür.") and the status "Vor der Tür".
 
 ### Inspector Sections and Tables
 

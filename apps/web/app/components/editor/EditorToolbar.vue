@@ -18,6 +18,7 @@ onBeforeUnmount(() => query?.removeEventListener("change", onQuery));
 const tools = computed(() => [
   { value: "select", label: "Auswählen" },
   { value: "room", label: narrow.value ? "Raum" : "Raum zeichnen" },
+  { value: "opening", label: narrow.value ? "Tür" : "Tür, Fenster" },
   { value: "furniture", label: "Möbel" },
 ]);
 const toolModel = computed({
@@ -83,7 +84,8 @@ const saveLabel = computed(
 }
 .project-name {
   align-self: center;
-  width: 16rem;
+  flex: 0 1 16rem;
+  min-width: 6rem;
   margin: 0 1rem;
   border-color: transparent;
   font-size: 1rem;
@@ -115,6 +117,15 @@ const saveLabel = computed(
 }
 .history :deep(.akaza-button:last-child) {
   border-right: var(--rule-thin);
+}
+.cells {
+  flex: none;
+}
+/* Undo stays; redo keeps its shortcut when the bar gets tight. */
+@media (max-width: 1240px) {
+  .history .redo {
+    display: none;
+  }
 }
 .save {
   align-self: center;
@@ -159,15 +170,15 @@ const saveLabel = computed(
     flex: 3;
   }
   .cells :deep(.akaza-toggle-group-item) {
-    flex: 1;
+    flex: 1 1 auto;
   }
   .history {
     flex: 1.2;
   }
   .cells :deep(.akaza-toggle-group-item),
   .cells :deep(.akaza-button) {
-    padding: 0 0.5rem;
-    font-size: 0.875rem;
+    padding: 0 0.4rem;
+    font-size: 0.8125rem;
   }
   .cells :deep(.akaza-toggle-group-item:first-child) {
     border-left: 0;
