@@ -238,13 +238,42 @@ function onWheel(e: WheelEvent) {
   );
 }
 
+/** Fingers on the plan, where they are on screen. Two of them move and zoom it. */
+const fingers = new Map<number, Point>();
+/**
+ * What a tap does with the tool in hand. It waits for the finger to lift, because the first of two
+ * fingers must not set a corner or a door.
+ */
+let tap: ((e: PointerEvent) => void) | undefined;
+/** Does `action` at the pointer: right away with a mouse or pen, on lifting a finger. */
+function onTap(e: PointerEvent, action: (e: PointerEvent) => void) {
+  if (e.pointerType === "touch") tap = action;
+  else action(e);
+}
+const twoFingers = () => [...fingers.values()].slice(0, 2) as [Point, Point];
+
+/** A second finger: whatever the first one started is taken back. */
+function startPinch() {
+  tap = undefined;
+  if (drag && drag.kind !== "pan") editor.preview(drag.before);
+  drag = undefined;
+  dragging.value = undefined;
+  cursor.value = undefined;
+}
+
 function onPointerDown(e: PointerEvent) {
   svg.value!.setPointerCapture(e.pointerId);
+  if (e.pointerType === "touch") {
+    // The first finger of a touch: any others were lifted without the plan hearing of it.
+    if (e.isPrimary) fingers.clear();
+    fingers.set(e.pointerId, screenPoint(e));
+    if (fingers.size > 1) return startPinch();
+  }
   if (e.button === 1 || (e.button === 0 && e.shiftKey && tool.value !== "room")) return startPan(e);
   if (e.button !== 0) return;
-  if (tool.value === "room") return addDraftPoint(e);
-  if (tool.value === "measure") return addMeasurePoint(e);
-  if (tool.value === "detect") return void detectRoom(e);
+  if (tool.value === "room") return onTap(e, addDraftPoint);
+  if (tool.value === "measure") return onTap(e, addMeasurePoint);
+  if (tool.value === "detect") return onTap(e, detectRoom);
   if (tool.value === "align" && underlay.value) {
     drag = {
       kind: "underlay",
@@ -278,7 +307,7 @@ function onPointerDown(e: PointerEvent) {
     drag = { kind: "opening", opening, start: screenPoint(e), moved: false, before: plan.value };
     return;
   }
-  if (tool.value === "opening") return addOpeningAt(e);
+  if (tool.value === "opening") return onTap(e, addOpeningAt);
   if (kind === "wall" && editor.selectedRoom.value) {
     drag = {
       kind: "wall",
@@ -307,6 +336,14 @@ function draftTarget(e: PointerEvent): Point {
 }
 
 function onPointerMove(e: PointerEvent) {
+  if (fingers.has(e.pointerId)) {
+    const before = twoFingers();
+    fingers.set(e.pointerId, screenPoint(e));
+    if (fingers.size > 1) {
+      viewport.value = pinch(viewport.value, before, twoFingers());
+      return;
+    }
+  }
   cursor.value = draftTarget(e);
   worldFree.value = worldPoint(e);
   if (!drag) return;
@@ -356,7 +393,18 @@ function onPointerMove(e: PointerEvent) {
   });
 }
 
-function onPointerUp() {
+function onPointerUp(e: PointerEvent) {
+  const pinched = fingers.size > 1;
+  fingers.delete(e.pointerId);
+  if (pinched) {
+    // The finger that stays goes on moving the plan.
+    const [left] = fingers.values();
+    if (left && fingers.size === 1)
+      drag = { kind: "pan", start: left, offset: viewport.value.offset };
+    return;
+  }
+  if (e.type === "pointerup") tap?.(e);
+  tap = undefined;
   if (drag && drag.kind !== "pan") editor.commitFrom(drag.before);
   drag = undefined;
   dragging.value = undefined;

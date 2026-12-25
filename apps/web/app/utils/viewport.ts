@@ -25,6 +25,23 @@ export function zoomAt(v: Viewport, anchor: Point, factor: number): Viewport {
   return { scale, offset: { x: anchor.x - world.x * scale, y: anchor.y - world.y * scale } };
 }
 
+const middle = ([a, b]: [Point, Point]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+// Fingers almost on top of each other tell no distance.
+const spread = ([a, b]: [Point, Point]) => Math.max(10, Math.hypot(a.x - b.x, a.y - b.y));
+
+/**
+ * Follows two fingers from one pair of screen points to the next: the plan stays under them while
+ * they move together, apart or towards each other.
+ */
+export function pinch(v: Viewport, before: [Point, Point], now: [Point, Point]): Viewport {
+  const [from, to] = [middle(before), middle(now)];
+  const moved = {
+    ...v,
+    offset: { x: v.offset.x + to.x - from.x, y: v.offset.y + to.y - from.y },
+  };
+  return zoomAt(moved, to, spread(now) / spread(before));
+}
+
 export interface Insets {
   top: number;
   right: number;
