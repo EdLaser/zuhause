@@ -9,27 +9,44 @@ async function load() {
 }
 onMounted(load);
 onBeforeUnmount(catalog.forgetRemoved);
-const managingPalettes = ref(false);
 
 // --- list ----------------------------------------------------------------------------------
-const query = ref("");
-const filtered = computed(() => {
-  const q = query.value.trim().toLowerCase();
-  if (!q) return catalog.listed.value;
-  return catalog.listed.value.filter((i) =>
-    [i.name, i.source.type === "shop" ? i.source.shop : "", categoryLabel(i.category)]
-      .join(" ")
-      .toLowerCase()
-      .includes(q),
-  );
+const SORT_KEY = "zuhause:catalog-sort";
+const sort = ref<CatalogSort>("newest");
+onMounted(() => {
+  const saved = localStorage.getItem(SORT_KEY);
+  sort.value = CATALOG_SORTS.find((s) => s.value === saved)?.value ?? "newest";
 });
-const { options: groupingOptions, model: groupingModel, groups } = useCatalogGrouping(filtered);
+watch(sort, (s) => localStorage.setItem(SORT_KEY, s));
+
+const query = ref("");
+const search = ref<HTMLElement>();
+const found = computed(() =>
+  sortCatalog(searchCatalog(catalog.listed.value, query.value), sort.value),
+);
+const {
+  grouping,
+  options: groupingOptions,
+  model: groupingModel,
+  groups,
+} = useCatalogGrouping(found);
+/** Without a piece that was just removed and only stands there to be taken back. */
+const count = (items: readonly { id: string }[]) =>
+  items.filter((i) => !catalog.isRemoved(i.id)).length;
+const total = computed(() => {
+  const all = catalog.items.value.length;
+  return query.value.trim() ? `${count(found.value)} von ${all}` : `${all}`;
+});
 /** Every block on the page at one scale, so pieces compare by size. */
 const scaleMm = computed(() => libraryScale([...catalog.items.value, ...LIBRARY]));
 
+function clearSearch() {
+  query.value = "";
+  search.value?.querySelector("input")?.focus();
+}
 /** Brings a piece into view and focuses it, also when the search was hiding it. */
 async function show(id: string) {
-  if (!filtered.value.some((i) => i.id === id)) query.value = "";
+  if (!found.value.some((i) => i.id === id)) query.value = "";
   await nextTick();
   const row = document.getElementById(`piece-${id}`);
   row?.focus({ preventScroll: true });
@@ -37,8 +54,25 @@ async function show(id: string) {
 }
 
 // --- adding ----------------------------------------------------------------------------------
+type Way = "shop" | "own";
+const way = ref<Way>("shop");
+const ways = [
+  { value: "shop", label: "Aus dem Shop" },
+  { value: "own", label: "Eigene Maße" },
+];
+/** v-model for akaza's ToggleGroup, which may emit an array, or nothing for the pressed half. */
+const wayModel = computed({
+  get: () => way.value,
+  set: (v: unknown) => (way.value = ((Array.isArray(v) ? v[0] : v) as Way) || way.value),
+});
+const addTitle = ref<HTMLElement>();
+function goToAdd() {
+  addTitle.value?.focus({ preventScroll: true });
+  addTitle.value?.scrollIntoView({ block: "start" });
+}
+
 /** The piece added last, confirmed at the form it came from. */
-const added = ref<{ id: string; name: string; from: "shop" | "own" }>();
+const added = ref<{ id: string; name: string; from: Way }>();
 async function saveImport(piece: ConfirmedImport) {
   added.value = undefined;
   const { remember: _remember, ...item } = piece;
@@ -72,65 +106,28 @@ useHead({ title: "Katalog · zuhause" });
     <main class="page">
       <h1>Dein Katalog</h1>
       <p class="lead">
-        Möbel aus Shops und eigene Maße an einem Ort. Von hier stellst du sie in jede Wohnung.
+        Möbel aus Shops und eigene Maße an einem Ort. In jeder Wohnung findest du sie unter „Möbel“.
       </p>
 
       <div class="columns">
-        <aside class="add" aria-labelledby="add-title">
-          <h2 id="add-title" class="sec-title">Hinzufügen</h2>
-
-          <section class="add-block" aria-labelledby="shop-title">
-            <h3 id="shop-title" class="sub">Aus dem Shop</h3>
-            <CatalogShopImport
-              action-label="In den Katalog"
-              :ask-remember="false"
-              :save="saveImport"
-            />
-            <CatalogAddedNote
-              :name="added?.from === 'shop' ? added.name : undefined"
-              @show="show(added!.id)"
-            />
-          </section>
-
-          <form
-            class="add-block"
-            novalidate
-            aria-labelledby="own-title"
-            @submit.prevent="addManual"
-          >
-            <h3 id="own-title" class="sub">Eigene Maße</h3>
-            <CatalogPieceFields
-              :key="ownForm"
-              ref="ownFields"
-              with-color
-              name-placeholder="z. B. Omas Kommode"
-            />
-            <p v-if="formError" class="error" role="alert">{{ formError }}</p>
-            <Button type="submit" class="ink">{{
-              saving ? "Speichert …" : "In den Katalog"
-            }}</Button>
-            <CatalogAddedNote
-              :name="added?.from === 'own' ? added.name : undefined"
-              @show="show(added!.id)"
-            />
-          </form>
-
-          <section class="add-block" aria-labelledby="palettes-title">
-            <h3 id="palettes-title" class="sub">Farbpaletten</h3>
-            <p class="hint">Eigene Farben für die Möbel im Katalog und in deinen Wohnungen.</p>
-            <Button @click="managingPalettes = true">Eigene Paletten</Button>
-            <ColorPaletteDialog v-model="managingPalettes" />
-          </section>
-        </aside>
-
+        <!-- The list comes first, for the eye, the keyboard and on phones. -->
         <section class="list" aria-labelledby="list-title">
           <div class="list-head">
             <h2 id="list-title" class="sec-title">
-              Möbel
-              <span v-if="catalog.loaded.value" class="count">{{
-                catalog.items.value.length
-              }}</span>
+              Möbel <span v-if="catalog.loaded.value" class="count" role="status">{{ total }}</span>
             </h2>
+            <Button class="to-add" @click="goToAdd">Möbel hinzufügen</Button>
+          </div>
+          <div v-if="catalog.listed.value.length" class="tools">
+            <div ref="search" class="search">
+              <Input
+                v-model="query"
+                type="search"
+                placeholder="Name, Shop oder Maß"
+                aria-label="Katalog durchsuchen"
+              />
+            </div>
+            <Select v-model="sort" :options="[...CATALOG_SORTS]" aria-label="Sortieren" />
             <ToggleGroup
               v-model="groupingModel"
               :options="groupingOptions"
@@ -139,14 +136,6 @@ useHead({ title: "Katalog · zuhause" });
               class="switch"
             />
           </div>
-          <Input
-            v-if="catalog.items.value.length"
-            v-model="query"
-            type="search"
-            class="search"
-            placeholder="Suchen nach Name, Shop oder Kategorie"
-            aria-label="Katalog durchsuchen"
-          />
           <div v-if="loadFailed" class="error" role="alert">
             <p>Dein Katalog konnte nicht geladen werden. Prüf deine Internetverbindung.</p>
             <Button @click="load">Noch einmal laden</Button>
@@ -157,26 +146,73 @@ useHead({ title: "Katalog · zuhause" });
           <p v-else-if="!catalog.listed.value.length" class="empty">
             Noch nichts im Katalog. Hol ein Möbel per Link aus dem Shop oder trag eigene Maße ein.
           </p>
-          <p v-else-if="!filtered.length" class="empty">Nichts gefunden für „{{ query }}“.</p>
+          <div v-else-if="!found.length" class="empty">
+            <p>Nichts gefunden für „{{ query.trim() }}“. Fehlt das Möbel noch, füg es hinzu.</p>
+            <Button @click="clearSearch">Suche löschen</Button>
+          </div>
 
           <section v-for="group in groups" :key="group.name" class="group" :aria-label="group.name">
-            <h3>
-              {{ group.name }}
-              <span class="count">{{
-                group.items.filter((i) => !catalog.isRemoved(i.id)).length
-              }}</span>
-            </h3>
+            <h3>{{ group.name }} <span class="count">{{ count(group.items) }}</span></h3>
             <ul class="items">
               <CatalogRow
                 v-for="item in group.items"
                 :key="item.id"
                 :item="item"
                 :scale-mm="scaleMm"
+                :grouping="grouping"
                 :show="show"
               />
             </ul>
           </section>
         </section>
+
+        <aside class="add" aria-labelledby="add-title">
+          <h2 id="add-title" ref="addTitle" class="sec-title" tabindex="-1">Hinzufügen</h2>
+          <ToggleGroup
+            v-model="wayModel"
+            :options="ways"
+            type="single"
+            aria-label="Woher kommt das Möbel?"
+            class="ways"
+          />
+
+          <!-- Both stay mounted, so switching between them loses nothing. -->
+          <section v-show="way === 'shop'" class="way" aria-label="Aus dem Shop">
+            <CatalogShopImport
+              action-label="In den Katalog"
+              :ask-remember="false"
+              primary
+              :save="saveImport"
+            />
+            <CatalogAddedNote
+              :name="added?.from === 'shop' ? added.name : undefined"
+              @show="show(added!.id)"
+            />
+          </section>
+
+          <form
+            v-show="way === 'own'"
+            class="way"
+            novalidate
+            aria-label="Eigene Maße"
+            @submit.prevent="addManual"
+          >
+            <CatalogPieceFields
+              :key="ownForm"
+              ref="ownFields"
+              with-color
+              name-placeholder="z. B. Omas Kommode"
+            />
+            <p v-if="formError" class="error" role="alert">{{ formError }}</p>
+            <Button type="submit" class="primary">{{
+              saving ? "Speichert …" : "In den Katalog"
+            }}</Button>
+            <CatalogAddedNote
+              :name="added?.from === 'own' ? added.name : undefined"
+              @show="show(added!.id)"
+            />
+          </form>
+        </aside>
       </div>
     </main>
   </div>
@@ -199,7 +235,7 @@ h1 {
 }
 .columns {
   display: grid;
-  grid-template-columns: 24rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 24rem;
   gap: 3rem;
   align-items: start;
 }
@@ -210,35 +246,39 @@ h1 {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+/* Unfolded it can outgrow the window; then it scrolls by itself. The padding keeps focus rings
+   from being cut off. */
 .add {
   position: sticky;
-  top: 1.5rem;
+  top: 1rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1rem;
+  margin: 0 -0.5rem;
+  padding: 0 0.5rem 0.5rem;
+}
+.add > .sec-title {
   padding-top: 1rem;
   border-top: var(--rule-heavy);
 }
-/* Not ".block": that is the root of PieceBlock, which these styles would reach as well. */
-.add-block {
+.ways {
+  display: flex;
+}
+.ways :deep(.akaza-toggle-group-item) {
+  flex: 1 0 auto;
+  padding: 0 0.5rem;
+}
+/* Yellow stays with the action below. */
+.ways :deep(.akaza-toggle-group-item[aria-pressed="true"]) {
+  background: var(--ink);
+  color: var(--paper);
+}
+.way {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  padding-bottom: 1.25rem;
-  border-bottom: var(--rule-thin);
-}
-.add-block:last-child {
-  border-bottom: 0;
-}
-.hint {
-  margin: 0;
-  font-size: 0.9375rem;
-  color: var(--ink-soft);
-}
-.sub {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
 }
 .list {
   display: flex;
@@ -253,14 +293,30 @@ h1 {
   justify-content: space-between;
   gap: 1rem;
 }
+.to-add {
+  display: none;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+.search {
+  flex: 1 1 14rem;
+}
+.tools :deep(.akaza-select) {
+  flex: 0 0 9rem;
+}
+.tools .switch {
+  display: flex;
+}
 .count {
   margin-left: 0.25rem;
   font-weight: 400;
   color: var(--ink-soft);
   letter-spacing: 0;
-}
-.search {
-  max-width: 28rem;
+  text-transform: none;
 }
 .error {
   margin: 0;
@@ -269,7 +325,8 @@ h1 {
   font-weight: 500;
   border: 2px solid var(--ink);
 }
-.error p {
+.error p,
+.empty p {
   margin: 0 0 0.6rem;
 }
 .empty {
@@ -280,7 +337,7 @@ h1 {
 .group h3 {
   margin: 0.5rem 0 0;
   padding-bottom: 0.4rem;
-  font-size: 1.0625rem;
+  font-size: 1rem;
   font-weight: 600;
   border-bottom: var(--rule-thin);
 }
@@ -289,18 +346,64 @@ h1 {
   padding: 0;
   list-style: none;
 }
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
-    gap: 2rem;
+    gap: 3rem;
   }
   .add {
     position: static;
+    max-height: none;
+    overflow: visible;
+    max-width: 33rem;
+  }
+  .to-add {
+    display: inline-flex;
+    align-items: center;
   }
 }
 @media (max-width: 560px) {
+  .page {
+    padding-top: 2rem;
+  }
   h1 {
     font-size: 2.25rem;
+  }
+  .lead {
+    margin-bottom: 1.5rem;
+  }
+  .search {
+    flex-basis: 100%;
+  }
+  .tools :deep(.akaza-select) {
+    flex: 1 1 7rem;
+  }
+  .tools .switch {
+    flex: 1 0 auto;
+  }
+  .tools .switch :deep(.akaza-toggle-group-item) {
+    flex: 1 0 auto;
+  }
+  /* Thumbs need 44px. */
+  .catalog-page
+    main
+    :deep(
+      :is(
+        .akaza-button,
+        .akaza-input,
+        .akaza-select-trigger,
+        .akaza-select-option,
+        .akaza-toggle-group-item,
+        .color-field .trigger
+      )
+    ) {
+    min-height: 2.75rem;
+  }
+  .catalog-page main :deep(.color-field ul) {
+    grid-template-columns: repeat(auto-fill, 2.75rem);
+  }
+  .catalog-page main :deep(.color-field .choice .swatch) {
+    height: calc(2.75rem + 1px);
   }
 }
 </style>

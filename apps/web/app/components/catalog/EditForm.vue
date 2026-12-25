@@ -5,6 +5,11 @@ import type { CatalogItem } from "@zuhause/core";
 const props = defineProps<{ item: CatalogItem }>();
 const emit = defineEmits<{ saved: []; cancel: [] }>();
 
+const since = new Date(props.item.createdAt).toLocaleDateString("de-DE", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
 const catalog = useCatalog();
 const fields = useTemplateRef("fields");
 const root = ref<HTMLFormElement>();
@@ -53,6 +58,7 @@ function keepEditing() {
     @keydown.esc="escape"
   >
     <CatalogPieceFields ref="fields" :initial="item" with-color />
+    <p class="since">Im Katalog seit {{ since }}.</p>
     <p v-if="failure" class="error" role="alert">{{ failure }}</p>
     <div v-if="discarding" class="discard">
       <p>Änderungen verwerfen?</p>
@@ -86,6 +92,11 @@ function keepEditing() {
   font-size: 0.9375rem;
   font-weight: 500;
   border: 2px solid var(--ink);
+}
+.since {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
 }
 .discard p {
   margin: 0 0 0.5rem;

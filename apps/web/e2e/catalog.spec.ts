@@ -62,6 +62,7 @@ test("the category list opens under its field, and pieces are drawn in the middl
   const frame = (await drawing.locator("..").boundingBox())!;
   expect((await drawing.boundingBox())!.width).toBeGreaterThan(frame.width - 4);
 
+  await page.getByRole("button", { name: "Eigene Maße" }).click();
   const field = page.getByRole("combobox", { name: "Kategorie" });
   await field.click();
   const trigger = (await field.boundingBox())!;
@@ -78,6 +79,7 @@ test("the category list opens under its field, and pieces are drawn in the middl
 
 test("measurements stay as they were typed, and what is missing is marked", async ({ page }) => {
   await page.goto("/catalog");
+  await page.getByRole("button", { name: "Eigene Maße" }).click();
   const form = page.getByRole("form", { name: "Eigene Maße" });
   const cm = (label: string) => form.getByRole("textbox", { name: `${label} (cm)` });
   const save = form.getByRole("button", { name: "In den Katalog" });
@@ -209,4 +211,64 @@ test("a piece removed in the editor can be taken back there", async ({ page, pro
   await undo.click();
   await expect(page.getByRole("button", { name: /^Hocker, 40/ })).toBeVisible();
   expect(await (await page.request.get(`${API}/catalog`)).json()).toHaveLength(1);
+});
+
+test("find, sort and group the catalog", async ({ page }) => {
+  const shelf = {
+    ...stool,
+    name: "Regal Bo",
+    category: "storage",
+    dimensions: { width: 800, depth: 300, height: 1800 },
+    source: product.source,
+  };
+  for (const data of [stool, shelf]) await page.request.post(`${API}/catalog`, { data });
+  await page.goto("/catalog");
+  const list = page.getByRole("region", { name: "Möbel", exact: false }).first();
+  const names = list.getByRole("listitem").locator("strong");
+  await expect(names).toHaveText(["Regal Bo", "Hocker"]);
+
+  // The pressed half of the switch stays pressed.
+  const byCategory = page.getByRole("button", { name: "Nach Kategorie" });
+  await byCategory.click();
+  await byCategory.click();
+  await expect(byCategory).toHaveAttribute("aria-pressed", "true");
+  await expect(names).toHaveText(["Hocker", "Regal Bo"]);
+
+  const search = page.getByRole("searchbox");
+  await search.fill("bo moebel.example");
+  await expect(names).toHaveText(["Regal Bo"]);
+  await expect(list.getByRole("heading", { level: 2 })).toContainText("1 von 2");
+  await search.fill("Schrank");
+  await page.getByRole("button", { name: "Suche löschen" }).click();
+  await expect(search).toBeFocused();
+  await expect(names).toHaveCount(2);
+
+  await page.getByRole("combobox", { name: "Sortieren" }).click();
+  await page.getByRole("option", { name: "Breiteste" }).click();
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Sortieren" })).toContainText("Breiteste");
+});
+
+test("on a phone the furniture comes first, with targets for thumbs", async ({ page }) => {
+  await page.request.post(`${API}/catalog`, { data: stool });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/catalog");
+  const row = page.getByRole("listitem").filter({ hasText: "Hocker" });
+  expect((await row.boundingBox())!.y).toBeLessThan(600);
+
+  await page.getByRole("button", { name: "Möbel hinzufügen" }).click();
+  const title = page.getByRole("heading", { name: "Hinzufügen" });
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
+  await page.getByRole("button", { name: "Eigene Maße" }).click();
+  for (const control of await page.locator("main :is(button, input):visible").all()) {
+    const box = (await control.boundingBox())!;
+    // Helpers of the component library, one pixel large, are nothing to press.
+    if (box.width > 1) expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+
+  // At 320px, also reached by zooming in, everything still fits.
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect((await page.getByText("Anna").boundingBox())!.width).toBeGreaterThan(25);
 });

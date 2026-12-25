@@ -11,6 +11,8 @@ const props = withDefaults(
     disabled?: boolean;
     actionLabel?: string;
     askRemember?: boolean;
+    /** Fetching is the main action of its surroundings. */
+    primary?: boolean;
     /** Uses the confirmed piece. If it fails, the preview stays, with everything typed in it. */
     save: (piece: ConfirmedImport) => unknown;
   }>(),
@@ -80,7 +82,9 @@ async function confirm(piece: ConfirmedImport) {
           :disabled="disabled"
         />
       </Field>
-      <Button type="submit" :disabled="disabled">{{ loading ? "Holt …" : "Daten holen" }}</Button>
+      <Button type="submit" :class="{ primary }" :disabled="disabled">{{
+        loading ? "Holt …" : "Daten holen"
+      }}</Button>
     </form>
     <p class="sr-only" role="status">{{ loading ? "Die Produktseite wird gelesen." : "" }}</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
@@ -122,7 +126,7 @@ async function confirm(piece: ConfirmedImport) {
 }
 .error {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   border: 2px solid var(--ink);
   padding: 0.5rem 0.6rem;

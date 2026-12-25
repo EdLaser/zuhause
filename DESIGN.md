@@ -22,6 +22,12 @@ typography:
     fontWeight: 400
     lineHeight: 1.15
     letterSpacing: "0.01em"
+  display-phone:
+    fontFamily: "Baumans, Comfortaa, system-ui, sans-serif"
+    fontSize: "2.25rem"
+    fontWeight: 400
+    lineHeight: 1.15
+    letterSpacing: "0.01em"
   headline:
     fontFamily: "Baumans, Comfortaa, system-ui, sans-serif"
     fontSize: "1.875rem"
@@ -34,6 +40,11 @@ typography:
     fontWeight: 400
     lineHeight: 1.15
     letterSpacing: "0.01em"
+  lead:
+    fontFamily: "Comfortaa, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 400
+    lineHeight: 1.4
   body:
     fontFamily: "Comfortaa, system-ui, sans-serif"
     fontSize: "1rem"
@@ -350,7 +361,7 @@ The personal catalog sits above the standard sizes. A small two-cell switch, "Na
 
 The overview pages (Wohnungen, Katalog) share a 64px paper bar on a 3px ink rule. It holds the black brand block and the two places as full-height cells ruled by 1px ink lines. The current place is underlined 3px in ink, not filled yellow, because yellow marks tools and actions, not location.
 
-The signed-in person's name is a cell at the right end and leads to the account page. Signed out, only the brand block remains.
+The signed-in person's name is a cell at the right end and leads to the account page. Signed out, only the brand block remains. Below 380px the cells get narrower and their text 0.8125rem, so the name stays readable.
 
 ### Dialog
 
@@ -378,19 +389,21 @@ When two people changed the same thing, a card like the empty-plan start card as
 
 ### Catalog Page
 
-Two columns on desktop, stacked below 900px:
+Two columns, stacked below 1100px. The list comes first for the eye, the keyboard and on phones, where "Möbel hinzufügen" jumps to the form below it.
 
-- **Left, sticky:** "Hinzufügen", with the shop import (its preview confirms with "In den Katalog") and an own-measurements form whose category follows the name until chosen by hand.
-- **Right:** the catalog, with a count, the Shop/Kategorie switch, a search field and grouped rows.
+- **Left:** the catalog, with a count ("3 von 13" while searching), a search field, the order (newest, narrowest, widest, name), the Shop/Kategorie switch and grouped rows. The search takes words in any order, and dimensions.
+- **Right, sticky:** "Hinzufügen", with a two-cell switch between the shop import and own measurements, so only one form shows at a time. "Daten holen" or "In den Katalog" is the page's one yellow action. The import preview confirms in ink. The category follows the name until chosen by hand.
 
 Each row has:
 
 - the piece's block in an 80px ruled square, at the page's shared scale;
-- the shop photo, when there is one;
-- name, W × D × H, and category · source · date in Soft Ink;
-- a ruled "Bearbeiten" button.
+- the shop photo, when there is one and it loads (not on phones);
+- name, W × D × H, and in Soft Ink what the group heading does not already say: the category or the source, with a link to the shop;
+- a ruled "Bearbeiten" button, on phones across the full width below.
 
 Editing opens an inline form framed by a 3px ink rule, with "Entfernen" set apart at its right end. Several can be open at once; Escape asks before it throws changes away. A removed piece leaves "Rückgängig" in its place, in the editor's catalog too, until the page is left. What was saved or failed is said where it happened: at the form, in the row, never at the top of the page.
+
+On phones every control is at least 44px high.
 
 ### Plan Thumbnails
 

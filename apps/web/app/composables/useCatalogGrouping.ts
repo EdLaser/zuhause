@@ -20,10 +20,11 @@ export function useCatalogGrouping(items: Ref<readonly CatalogItem[]>) {
     { value: "shop", label: "Nach Shop" },
     { value: "category", label: "Nach Kategorie" },
   ];
-  /** v-model for akaza's ToggleGroup, which may emit an array. */
+  /** v-model for akaza's ToggleGroup, which may emit an array, or nothing for the pressed half. */
   const model = computed({
     get: () => grouping.value,
-    set: (v: unknown) => (grouping.value = (Array.isArray(v) ? v[0] : v) as Grouping),
+    set: (v: unknown) =>
+      (grouping.value = ((Array.isArray(v) ? v[0] : v) as Grouping) || grouping.value),
   });
 
   const groups = computed(() => {
