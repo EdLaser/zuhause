@@ -276,7 +276,7 @@ A white top face over grey side faces, extruded up-right by height, with the rea
 
 ### Room Plane (on the plan)
 
-A flat fill from the plane sequence (Dessau Yellow, Bauhaus Blue, Plan Red, Concrete Grey, Paper), assigned in drawing order. Inner walls are 1.5px ink lines (3.5px when selected) and the apartment's outer walls 6px, all drawn above the furniture. The room's name and area are placed at the first spot clear of furniture and wall labels, or left out. The selected room shows its wall lengths just inside each wall.
+A flat fill from the plane sequence (Dessau Yellow, Bauhaus Blue, Plan Red, Concrete Grey, Paper), assigned in drawing order. Inner walls are 1.5px ink lines (3.5px when selected) and the apartment's outer walls 6px, all drawn above the furniture. The room's name and area are placed at the first spot clear of furniture and wall labels, or left out. The selected room shows its wall lengths just inside each wall. Each of its walls has a 10px paper grip with an ink frame, in the middle of its longest stretch without a door or window, and can be dragged; the wall whose length is being typed in the inspector carries a yellow line.
 
 ### Doors and Windows (on the plan)
 

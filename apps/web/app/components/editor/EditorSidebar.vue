@@ -249,6 +249,7 @@ watch(tool, async (t, before) => {
       <p class="meta">
         {{ sqm(selectedRoom.outline) }} m² · {{ selectedRoom.outline.length }} Ecken
       </p>
+      <EditorRoomSize v-if="!readonly" :key="selectedRoom.id" :room="selectedRoom" />
       <div class="strip">
         <Button v-if="view !== 'tour'" @click="editor.fitRoom(selectedRoom.id)"
           >Raum einpassen</Button

@@ -8,6 +8,8 @@ import {
   replaceOpening,
   containsPoint,
   addRoom,
+  moveWall,
+  setWallLength,
   mergeProject,
   placementIssues,
   sameContent,
@@ -22,6 +24,7 @@ import {
   type Opening,
   type Plan,
   type Point,
+  type ResizeRefusal,
   type Project,
   type ProjectContent,
   type Room,
@@ -256,6 +259,27 @@ export function usePlanEditor(project: Project, shareToken?: string) {
     apply(updateFurniture(plan.value, id, patch));
   const changeRoom = (id: string, patch: Partial<Omit<Room, "id">>) =>
     apply(updateRoom(plan.value, id, patch));
+
+  // --- room size -----------------------------------------------------------------------------
+  /** Rooms behind a wall move theirs along with it, so both keep sharing it. */
+  const moveNeighbours = ref(true);
+  /** The wall of the selected room whose length is being edited, shown on the plan. */
+  const markedWall = ref<number>();
+  watch(selection, () => (markedWall.value = undefined));
+
+  /** Gives a wall of a room a new length, or says what keeps it from changing. */
+  function resizeWall(id: string, edge: number, length: number): ResizeRefusal | undefined {
+    const next = setWallLength(plan.value, id, edge, length, { shared: moveNeighbours.value });
+    if (typeof next === "string") return next;
+    apply(next);
+    return undefined;
+  }
+
+  /** Shows a wall moved out of its room by `by` from where it is in `before`, as far as it can go. */
+  function dragWall(before: Plan, id: string, edge: number, by: number) {
+    const next = moveWall(before, id, edge, by, { shared: moveNeighbours.value });
+    if (typeof next !== "string") preview(next);
+  }
 
   const setStyle = (style: StyleId) => apply({ ...plan.value, style });
   const setCeilingHeight = (ceilingHeight: number) => apply({ ...plan.value, ceilingHeight });
@@ -524,6 +548,10 @@ export function usePlanEditor(project: Project, shareToken?: string) {
     calibrate,
     changeFurniture,
     changeRoom,
+    moveNeighbours,
+    markedWall,
+    resizeWall,
+    dragWall,
     rotateSelected,
     deleteSelected,
     fitView,

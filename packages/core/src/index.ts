@@ -5,6 +5,7 @@ export * from "./catalog.ts";
 export * from "./scan.ts";
 export * from "./look.ts";
 export * from "./openings.ts";
+export * from "./room-size.ts";
 export * from "./merge.ts";
 export * from "./tour.ts";
 export * from "./walk-space.ts";

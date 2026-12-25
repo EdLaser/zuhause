@@ -33,6 +33,34 @@ const move = (p: Point, dir: Point, by: number): Point => ({
   y: p.y + dir.y * by,
 });
 
+/**
+ * The wall faces of other rooms right behind one wall of a room, so close that both make up one
+ * wall: on the same line, or across the gap a scanned plan keeps between inner faces.
+ */
+export function facingWalls(
+  rooms: readonly Room[],
+  roomId: string,
+  index: number,
+): { room: string; edge: number }[] {
+  const room = rooms.find((r) => r.id === roomId);
+  const wall = room && roomEdge(room, index);
+  if (!wall) return [];
+  return rooms.flatMap((other) =>
+    other === room
+      ? []
+      : other.outline.flatMap((_, edge) => {
+          const face = roomEdge(other, edge);
+          if (!face || dot(face.inward, wall.inward) > -0.999) return [];
+          const rel = (p: Point) => ({ x: p.x - wall.a.x, y: p.y - wall.a.y });
+          const gap = -dot(rel(face.a), wall.inward);
+          if (gap < -TOLERANCE || gap > MAX_WALL_GAP) return [];
+          const ends = [dot(rel(face.a), wall.along), dot(rel(face.b), wall.along)];
+          const common = Math.min(wall.length, Math.max(...ends)) - Math.max(0, Math.min(...ends));
+          return common > TOLERANCE ? [{ room: other.id, edge }] : [];
+        }),
+  );
+}
+
 export interface PlacedOpening extends Pick<Edge, "along" | "inward"> {
   /** Ends of the opening on its room's wall face, in the edge's direction. */
   a: Point;
