@@ -202,6 +202,9 @@ project in the browser, not part of the plan.
 
 ## Rendering
 
+- **Two fingers** zoom and move the 2D plan (`pinch` in `viewport.ts`), the 3D view (OrbitControls)
+  and the tour. A second finger takes back what the first one started, so on touch the drawing tools
+  act when the finger lifts.
 - **2D editor:** SVG. Crisp at any zoom, easy hit-testing, and dimension labels
   are plain text. Furniture is drawn as blocks extruded by their real height.
 - **3D view:** three.js, built from the same `Plan`; see below.

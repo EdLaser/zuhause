@@ -1,5 +1,14 @@
+import type { Point } from "@zuhause/core";
 import { describe, expect, test } from "bun:test";
-import { fitBounds, gridStep, toScreen, toWorld, zoomAt, type Viewport } from "./viewport.ts";
+import {
+  fitBounds,
+  gridStep,
+  pinch,
+  toScreen,
+  toWorld,
+  zoomAt,
+  type Viewport,
+} from "./viewport.ts";
 
 const v: Viewport = { offset: { x: 50, y: 20 }, scale: 0.1 };
 
@@ -27,6 +36,24 @@ describe("viewport", () => {
     const centre = toScreen(fitted, { x: 2000, y: 1000 });
     expect(centre.x).toBeCloseTo(400);
     expect(centre.y).toBeCloseTo(300);
+  });
+
+  test("two fingers keep the plan under them", () => {
+    const before: [Point, Point] = [
+      { x: 100, y: 200 },
+      { x: 200, y: 200 },
+    ];
+    const now: [Point, Point] = [
+      { x: 80, y: 260 },
+      { x: 280, y: 260 },
+    ];
+    const pinched = pinch(v, before, now);
+    expect(pinched.scale).toBeCloseTo(0.2);
+    for (const i of [0, 1] as const) {
+      const onPlan = toWorld(v, before[i]);
+      expect(toScreen(pinched, onPlan).x).toBeCloseTo(now[i].x);
+      expect(toScreen(pinched, onPlan).y).toBeCloseTo(now[i].y);
+    }
   });
 
   test("fitBounds keeps per-side insets clear", () => {

@@ -62,6 +62,12 @@ const E2E_EVERYTHING = [
 
 /** The code each end-to-end spec exercises, besides the spec itself. */
 const E2E_COVERS: Record<string, string[]> = {
+  "apps/web/e2e/pinch.spec.ts": [
+    "apps/web/app/pages/projects/**",
+    "apps/web/app/components/ProjectEditor.vue",
+    "apps/web/app/components/editor/{PlanCanvas,TourScene}.vue",
+    "apps/web/app/utils/{look-around,scene-stage,viewport}.ts",
+  ],
   "apps/web/e2e/editor.spec.ts": [
     "apps/web/app/pages/projects/**",
     "apps/web/app/components/ProjectEditor.vue",

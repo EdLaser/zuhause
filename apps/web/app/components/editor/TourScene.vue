@@ -489,9 +489,16 @@ let click: { x: number; y: number } | undefined;
 
 function onPointerDown(e: PointerEvent) {
   if (e.button !== 0) return;
-  canvas.value!.setPointerCapture(e.pointerId);
+  // The first finger of a touch: any others were lifted without the stage hearing of it.
+  if (e.isPrimary) pointers.clear();
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   click = pointers.size === 1 ? { x: e.clientX, y: e.clientY } : undefined;
+  // A finger on a marker or a sign belongs to it, until it turns out to look around or zoom.
+  if (e.currentTarget === canvas.value || !click) takePointers();
+}
+/** From here on the pointers are the stage's, wherever they went down. */
+function takePointers() {
+  for (const id of pointers.keys()) canvas.value!.setPointerCapture(id);
 }
 const spread = () => {
   const [a, b] = [...pointers.values()];
@@ -509,6 +516,7 @@ function onPointerMove(e: PointerEvent) {
   if (click && Math.hypot(e.clientX - click.x, e.clientY - click.y) <= CLICK_TOLERANCE_PX) return;
   // Starts from the press, so nothing jumps once it turns out to be a drag.
   const from = click ?? last;
+  if (click) takePointers();
   click = undefined;
   gaze.value = dragGaze(gaze.value, e.clientX - from.x, e.clientY - from.y, {
     fov: fov.value,
@@ -517,7 +525,7 @@ function onPointerMove(e: PointerEvent) {
 }
 function onPointerUp(e: PointerEvent) {
   if (!pointers.delete(e.pointerId)) return;
-  if (click && e.type === "pointerup") pick(e);
+  if (click && e.type === "pointerup" && e.currentTarget === canvas.value) pick(e);
   click = undefined;
 }
 function onWheel(e: WheelEvent) {
@@ -603,6 +611,10 @@ onBeforeUnmount(() => {
         :class="m.side ? ['signpost', m.side] : 'marker'"
         :style="m.style"
         :aria-label="m.label"
+        @pointerdown="onPointerDown"
+        @pointermove="onPointerMove"
+        @pointerup="onPointerUp"
+        @pointercancel="onPointerUp"
         @click="goTo(m.target, !!m.side)"
       >
         <span v-if="m.name" class="sign">{{ m.name }}</span>
@@ -683,6 +695,7 @@ canvas:focus-visible {
   background: none;
   border: 0;
   cursor: pointer;
+  touch-action: none;
 }
 .marker i {
   width: var(--across);
@@ -719,6 +732,7 @@ canvas:focus-visible {
   background: none;
   border: 0;
   cursor: pointer;
+  touch-action: none;
 }
 .signpost.right {
   flex-direction: row-reverse;
