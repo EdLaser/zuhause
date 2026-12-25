@@ -29,21 +29,15 @@ const fields = computed(() => {
 const shared = computed(() => sharesWalls(plan.value, props.room));
 
 const note = ref<string>();
-/** Goes up with every refused length, so its field shows the real one again. */
-const refusals = ref(0);
 watch(plan, () => (note.value = undefined));
 
 const NOTES: Record<ResizeRefusal, string> = {
   shape: "Das geht nicht: Eine Wand dieses Raums oder eines Nachbarraums würde zu kurz.",
   opening: "Das geht nicht: Eine Tür oder ein Fenster hätte in der Wand keinen Platz mehr.",
 };
-function resize(edge: number, was: number, cm: number | null) {
-  if (cm === was) return;
-  const refused = cm !== null && cm > 0 && editor.resizeWall(props.room.id, edge, cmToMm(cm));
-  if (cm !== null && !refused) return;
-  note.value = refused ? NOTES[refused] : undefined;
-  refusals.value++;
-  markedWall.value = undefined;
+function resize(edge: number, cm: number) {
+  const refused = editor.resizeWall(props.room.id, edge, cmToMm(cm));
+  note.value = refused && NOTES[refused];
 }
 function unmark(edge: number) {
   if (markedWall.value === edge) markedWall.value = undefined;
@@ -52,22 +46,15 @@ function unmark(edge: number) {
 
 <template>
   <div class="fields">
-    <Field
+    <EditorWallLengthField
       v-for="field in fields"
-      :key="`${field.edge}-${refusals}`"
-      :label="`${field.label} (cm)`"
+      :key="field.edge"
+      :label="field.label"
+      :cm="field.cm"
+      @commit="resize(field.edge, $event)"
       @focusin="markedWall = field.edge"
       @focusout="unmark(field.edge)"
-    >
-      <NumberField
-        :model-value="field.cm"
-        :min="10"
-        :step="1"
-        :step-snapping="false"
-        :aria-label="`${field.label} des Raums in Zentimetern`"
-        @value-commit="(v: number | null) => resize(field.edge, field.cm, v)"
-      />
-    </Field>
+    />
   </div>
   <p v-if="note" class="note" role="alert">{{ note }}</p>
   <Checkbox v-if="shared" v-model="moveNeighbours" label="Nachbarräume mit anpassen" />

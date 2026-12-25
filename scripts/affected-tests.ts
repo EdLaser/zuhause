@@ -99,7 +99,7 @@ const E2E_COVERS: Record<string, string[]> = {
   "apps/web/e2e/room-size.spec.ts": [
     "apps/web/app/pages/projects/**",
     "apps/web/app/components/ProjectEditor.vue",
-    "apps/web/app/components/editor/{PlanCanvas,RoomSize,EditorSidebar,EditorToolbar}.vue",
+    "apps/web/app/components/editor/{PlanCanvas,RoomSize,WallLengthField,NameField,EditorSidebar,EditorToolbar}.vue",
     "apps/web/app/composables/usePlanEditor.ts",
     "apps/web/app/utils/{units,viewport,history}.ts",
     "packages/core/src/{geometry,openings,plan,room-size}.ts",

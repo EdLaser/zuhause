@@ -111,13 +111,13 @@ function setDimension(dim: Dim, cm: number | null) {
   if (!item || cm === null || !(cm > 0)) return;
   editor.changeFurniture(item.id, { dimensions: { ...item.dimensions, [dim]: cmToMm(cm) } });
 }
-function rename(value: string) {
+function rename(name: string) {
   const item = selectedFurniture.value;
-  if (item && value.trim()) editor.changeFurniture(item.id, { name: value.trim() });
+  if (item) editor.changeFurniture(item.id, { name });
 }
-function renameRoom(value: string) {
+function renameRoom(name: string) {
   const room = selectedRoom.value;
-  if (room && value.trim()) editor.changeRoom(room.id, { name: value.trim() });
+  if (room) editor.changeRoom(room.id, { name });
 }
 
 const colorModel = computed({
@@ -247,12 +247,13 @@ watch(tool, async (t, before) => {
       <!-- Keyed, so the choice closes when another piece is selected. -->
       <ColorField v-if="!readonly" :key="selectedFurniture.id" v-model="colorModel" />
 
-      <Field v-if="!readonly" label="Name" class="rename">
-        <Input
-          :model-value="selectedFurniture.name"
-          @change="rename(($event.target as HTMLInputElement).value)"
-        />
-      </Field>
+      <EditorNameField
+        v-if="!readonly"
+        :key="selectedFurniture.id"
+        :name="selectedFurniture.name"
+        :maxlength="200"
+        @rename="rename"
+      />
     </section>
 
     <section v-else-if="selectedRoom" class="sec inspector" aria-labelledby="room-title">
@@ -261,18 +262,24 @@ watch(tool, async (t, before) => {
         {{ sqm(selectedRoom.outline) }} m² · {{ selectedRoom.outline.length }} Ecken
       </p>
       <EditorRoomSize v-if="!readonly" :key="selectedRoom.id" :room="selectedRoom" />
-      <div class="strip">
+      <div v-if="view !== 'tour' || !readonly" class="strip">
         <Button v-if="view !== 'tour'" @click="editor.fitRoom(selectedRoom.id)"
           >Raum einpassen</Button
         >
-        <Button v-if="!readonly" @click="editor.deleteSelected()">Raum entfernen</Button>
+        <Button
+          v-if="!readonly"
+          :title="view === 'tour' ? undefined : 'Raum entfernen (Entf)'"
+          @click="editor.deleteSelected()"
+          >Raum entfernen</Button
+        >
       </div>
-      <Field v-if="!readonly" label="Name">
-        <Input
-          :model-value="selectedRoom.name"
-          @change="renameRoom(($event.target as HTMLInputElement).value)"
-        />
-      </Field>
+      <EditorNameField
+        v-if="!readonly"
+        :key="selectedRoom.id"
+        :name="selectedRoom.name"
+        :maxlength="100"
+        @rename="renameRoom"
+      />
     </section>
 
     <section v-else-if="selectedOpening && !readonly" class="sec" aria-labelledby="opening-title">
@@ -516,11 +523,19 @@ watch(tool, async (t, before) => {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
 }
 h2:not(.sec-title) {
   font-size: 1.875rem;
+  overflow-wrap: anywhere;
+}
+/* The size belongs to the name above it. */
+h2 + .meta {
+  margin-top: -0.5rem;
 }
 .scope {
+  flex: none;
   padding: 0;
   border: 0;
   background: none;
@@ -573,10 +588,15 @@ h2:not(.sec-title) {
 .strip {
   display: flex;
   flex-wrap: wrap;
+  /* Room for the shared borders, so the strip ends flush with the fields. */
+  padding: 0 1px 1px 0;
 }
 .strip :deep(.akaza-button) {
   flex: 1 0 auto;
   margin: 0 -1px -1px 0;
+}
+.strip :deep(.akaza-button:focus-visible) {
+  position: relative;
 }
 .group {
   display: flex;
@@ -650,7 +670,7 @@ h2:not(.sec-title) {
 }
 .row {
   display: grid;
-  grid-template-columns: 4.5rem 1fr auto;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
   gap: 0.6rem;
   align-items: center;
   width: 100%;
@@ -658,6 +678,7 @@ h2:not(.sec-title) {
   font: inherit;
   font-size: 0.9375rem;
   text-align: left;
+  overflow-wrap: anywhere;
   background: none;
   border: 0;
   border-bottom: 1px solid var(--rule);
@@ -755,8 +776,12 @@ h2:not(.sec-title) {
   .inspector .strip {
     order: -1;
   }
-  .inspector h2 {
+  .inspector h2,
+  .inspector h2 + .meta {
     order: -2;
+  }
+  .strip :deep(.akaza-button) {
+    min-height: 2.75rem;
   }
 }
 </style>
