@@ -386,5 +386,9 @@ const scaleBar = computed(() => {
     grid-template-rows: 45% minmax(0, 1fr);
     grid-template-areas: "stage" "side";
   }
+  .typing .side {
+    border-top: var(--rule-heavy);
+    border-left: 0;
+  }
 }
 </style>
