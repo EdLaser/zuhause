@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/EdLaser/zuhause/compare/web-v0.2.0...web-v0.3.0) (2026-12-25)
+
+
+### Features
+
+* add 3D view with materials and styles to compare ([#12](https://github.com/EdLaser/zuhause/issues/12)) ([3786afa](https://github.com/EdLaser/zuhause/commit/3786afab4e50c51bded4cb496a5cc273d80ee6c47a49cfeae72abf5e3c47a4d5))
+* add accounts, sharing by link and merging of simultaneous changes ([#15](https://github.com/EdLaser/zuhause/issues/15)) ([dfedea3](https://github.com/EdLaser/zuhause/commit/dfedea31403c8123e7aef4311bfd645a026ce70b2686e5e6e9cd89192a15cc57))
+* add doors and windows to the plan and the 3D view ([#13](https://github.com/EdLaser/zuhause/issues/13)) ([981a712](https://github.com/EdLaser/zuhause/commit/981a7127d3fc35a1c719512d0f12918cb664313d60a934872cb0aa9402e0ac3a))
+* add installable app, hosting on Dokploy and registration by invitation ([#16](https://github.com/EdLaser/zuhause/issues/16)) ([426d70a](https://github.com/EdLaser/zuhause/commit/426d70ab190949305549eb11b91b845bd4c1d0289ad116abd8a5adb7b7e7972d))
+* scan a floor plan and recognise its rooms ([#9](https://github.com/EdLaser/zuhause/issues/9)) ([8a8f314](https://github.com/EdLaser/zuhause/commit/8a8f314c5e08d48744b3b22a7ec071c8faec28590ace0836faabea74e590a1df))
+
 ## [0.2.0](https://github.com/EdLaser/zuhause/compare/web-v0.1.0...web-v0.2.0) (2026-12-21)
 
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0](https://github.com/EdLaser/zuhause/compare/api-v0.2.0...api-v0.3.0) (2026-12-25)
+
+
+### Features
+
+* add accounts, sharing by link and merging of simultaneous changes ([#15](https://github.com/EdLaser/zuhause/issues/15)) ([dfedea3](https://github.com/EdLaser/zuhause/commit/dfedea31403c8123e7aef4311bfd645a026ce70b2686e5e6e9cd89192a15cc57))
+* add installable app, hosting on Dokploy and registration by invitation ([#16](https://github.com/EdLaser/zuhause/issues/16)) ([426d70a](https://github.com/EdLaser/zuhause/commit/426d70ab190949305549eb11b91b845bd4c1d0289ad116abd8a5adb7b7e7972d))
+* scan a floor plan and recognise its rooms ([#9](https://github.com/EdLaser/zuhause/issues/9)) ([8a8f314](https://github.com/EdLaser/zuhause/commit/8a8f314c5e08d48744b3b22a7ec071c8faec28590ace0836faabea74e590a1df))
+
 ## [0.2.0](https://github.com/EdLaser/zuhause/compare/api-v0.1.0...api-v0.2.0) (2026-12-21)
 
 
