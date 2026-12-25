@@ -13,6 +13,20 @@ describe("looks", () => {
     });
   });
 
+  test("a piece's own colour dyes its main material in every style", () => {
+    const sofa = { name: "Sofa", color: "#aa3322" };
+    expect(furnitureLook("classic", sofa)).toEqual({
+      main: "green-velvet",
+      accent: "walnut",
+      color: "#aa3322",
+    });
+    expect(furnitureLook("nordic", { ...sofa, finish: "oak" })).toMatchObject({
+      main: "oak",
+      color: "#aa3322",
+    });
+    expect(furnitureLook("nordic", { name: "Sofa" })).not.toHaveProperty("color");
+  });
+
   test("plans saved before there were looks stay valid", () => {
     expect(Plan.parse({ rooms: [], furniture: [] })).toEqual({ rooms: [], furniture: [] });
   });

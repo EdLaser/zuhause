@@ -45,6 +45,13 @@ export const FurnitureFinish = z.enum([
 ]);
 export type FurnitureFinish = z.infer<typeof FurnitureFinish>;
 
+/** A colour people chose themselves, as `#rrggbb` in lower case. */
+export const Color = z
+  .string()
+  .regex(/^#[0-9a-f]{6}$/i)
+  .toLowerCase();
+export type Color = z.infer<typeof Color>;
+
 export const Room = z.object({
   id: Id,
   name: z.string().min(1).max(100),
@@ -87,6 +94,8 @@ export const FurnitureItem = z.object({
   source: FurnitureSource,
   /** Main material chosen for this piece; left out, the plan's style decides. */
   finish: FurnitureFinish.optional(),
+  /** Own colour of the main material; left out, the material keeps its natural one. */
+  color: Color.optional(),
 });
 export type FurnitureItem = z.infer<typeof FurnitureItem>;
 
@@ -281,6 +290,8 @@ export const CatalogItem = z.object({
   source: FurnitureSource,
   category: FurnitureCategory.default("other"),
   image: WebUrl.optional(),
+  /** Pieces placed from the catalog start in this colour. */
+  color: Color.optional(),
   createdAt: z.iso.datetime(),
 });
 export type CatalogItem = z.infer<typeof CatalogItem>;
@@ -289,10 +300,36 @@ export const CreateCatalogItem = CatalogItem.omit({ id: true, createdAt: true })
 /** Input shape: the category may be left out and defaults to "other". */
 export type CreateCatalogItem = z.input<typeof CreateCatalogItem>;
 
-/** A correction to a catalog entry: any of name, dimensions and category. */
-export const UpdateCatalogItem = CatalogItem.pick({
-  name: true,
-  dimensions: true,
-  category: true,
-}).partial();
+/** A correction to a catalog entry: any of name, dimensions, category and colour. */
+export const UpdateCatalogItem = z.object({
+  name: CatalogItem.shape.name.optional(),
+  dimensions: Dimensions.optional(),
+  /** Without the catalog's default, or every other correction would reset it to "other". */
+  category: FurnitureCategory.optional(),
+  /** `null` takes the colour away again. */
+  color: Color.nullable().optional(),
+});
 export type UpdateCatalogItem = z.infer<typeof UpdateCatalogItem>;
+
+/** Most colours one palette can hold. */
+export const MAX_PALETTE_COLORS = 24;
+
+/** A person's own named set of colours, to pick from for any piece in any project. */
+export const Palette = z.object({
+  id: z.uuid(),
+  name: z.string().trim().min(1).max(60),
+  /** In the order they were added, each only once. */
+  colors: z
+    .array(Color)
+    .min(1)
+    .max(MAX_PALETTE_COLORS)
+    .refine((colors) => new Set(colors).size === colors.length),
+  createdAt: z.iso.datetime(),
+});
+export type Palette = z.infer<typeof Palette>;
+
+export const CreatePalette = Palette.pick({ name: true, colors: true });
+export type CreatePalette = z.infer<typeof CreatePalette>;
+
+export const UpdatePalette = CreatePalette.partial();
+export type UpdatePalette = z.infer<typeof UpdatePalette>;

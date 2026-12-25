@@ -2,14 +2,17 @@ import type {
   AccountRole,
   CatalogItem,
   CreateCatalogItem,
+  CreatePalette,
   CreateProject,
   ImportedProduct,
   Invitation,
+  Palette,
   Person,
   Project,
   ShareRole,
   Sharing,
   UpdateCatalogItem,
+  UpdatePalette,
   UpdateProject,
 } from "@zuhause/core";
 
@@ -45,6 +48,11 @@ export function useApi() {
     updateCatalogItem: (id: string, body: UpdateCatalogItem) =>
       api<CatalogItem>(`/catalog/${id}`, { method: "PATCH", body }),
     removeFromCatalog: (id: string) => api(`/catalog/${id}`, { method: "DELETE" }),
+    listPalettes: () => api<Palette[]>("/palettes"),
+    addPalette: (body: CreatePalette) => api<Palette>("/palettes", { method: "POST", body }),
+    updatePalette: (id: string, body: UpdatePalette) =>
+      api<Palette>(`/palettes/${id}`, { method: "PATCH", body }),
+    removePalette: (id: string) => api(`/palettes/${id}`, { method: "DELETE" }),
     /** Uploads a prepared floor plan image (PNG, JPEG or WebP) as the raw request body. */
     uploadPlanImage: (projectId: string, image: Blob) =>
       api<{ id: string }>(`/projects/${projectId}/images`, {

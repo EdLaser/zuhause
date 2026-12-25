@@ -24,7 +24,8 @@ const catalogNote = ref<string>();
 
 /** Places a piece in the view's centre and, if asked, keeps it in the personal catalog. */
 function place(piece: CreateCatalogItem, remember: boolean) {
-  editor.createFurniture({ name: piece.name, dimensions: piece.dimensions, source: piece.source });
+  const { name, dimensions, source, color } = piece;
+  editor.createFurniture({ name, dimensions, source, ...(color && { color }) });
   catalogNote.value = undefined;
   if (remember)
     catalog.add(piece).catch(() => {
@@ -119,6 +120,12 @@ function renameRoom(value: string) {
   if (room && value.trim()) editor.changeRoom(room.id, { name: value.trim() });
 }
 
+const colorModel = computed({
+  get: () => selectedFurniture.value?.color,
+  set: (color) =>
+    selectedFurniture.value && editor.changeFurniture(selectedFurniture.value.id, { color }),
+});
+
 const verdict = computed(() =>
   selectedFurniture.value
     ? describePlacement(
@@ -190,6 +197,7 @@ watch(tool, async (t, before) => {
       <EditorPieceAxonometry
         class="axo"
         :dimensions="selectedFurniture.dimensions"
+        :color="selectedFurniture.color"
         :invalid="!verdict.fits"
       />
 
@@ -235,6 +243,9 @@ watch(tool, async (t, before) => {
         <Button @click="editor.rotateSelected(15)">+15°</Button>
         <Button title="Entfernen (Entf)" @click="editor.deleteSelected()">Entfernen</Button>
       </div>
+
+      <!-- Keyed, so the choice closes when another piece is selected. -->
+      <ColorField v-if="!readonly" :key="selectedFurniture.id" v-model="colorModel" />
 
       <Field v-if="!readonly" label="Name" class="rename">
         <Input

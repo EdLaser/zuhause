@@ -394,7 +394,10 @@ const scanHint = computed(() => {
 
 // --- keyboard ------------------------------------------------------------------------
 function onKeyDown(e: KeyboardEvent) {
-  if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
+  if (
+    (e.target as HTMLElement).closest("input, textarea, select, [contenteditable], [role='dialog']")
+  )
+    return;
   const mod = e.metaKey || e.ctrlKey;
   const key = e.key.toLowerCase();
   if (mod && key === "z") {
@@ -730,6 +733,7 @@ const isSelectedRoom = (id: string) =>
         :key="b.item.id"
         class="piece"
         :class="{ invalid: b.invalid, selected: b.selected, moving: dragging === b.item.id }"
+        :style="blockColors(b.item.color)"
         data-kind="furniture"
         :data-id="b.item.id"
       >
@@ -1019,13 +1023,13 @@ const isSelectedRoom = (id: string) =>
   cursor: move;
 }
 .piece .side {
-  fill: var(--side);
+  fill: var(--piece-side, var(--side));
   stroke: var(--ink);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
 .piece .top {
-  fill: var(--paper);
+  fill: var(--piece, var(--paper));
   stroke: var(--ink);
   stroke-width: 1.25;
   vector-effect: non-scaling-stroke;
@@ -1057,6 +1061,7 @@ const isSelectedRoom = (id: string) =>
   pointer-events: none;
 }
 .piece.invalid .top {
+  fill: var(--piece-hatched, var(--paper));
   stroke: var(--paper);
   stroke-width: 1.5;
 }

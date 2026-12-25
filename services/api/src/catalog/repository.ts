@@ -20,6 +20,7 @@ const toItem = (row: Row): CatalogItem => ({
   source: row.source,
   category: row.category,
   ...(row.image ? { image: row.image } : {}),
+  ...(row.color ? { color: row.color } : {}),
   createdAt: row.createdAt.toISOString(),
 });
 
@@ -36,7 +37,12 @@ export function drizzleCatalogRepository(db: Db): CatalogRepository {
     async create(input, userId) {
       const [row] = await db
         .insert(catalogItems)
-        .values({ ...input, image: input.image ?? null, ownerId: userId })
+        .values({
+          ...input,
+          image: input.image ?? null,
+          color: input.color ?? null,
+          ownerId: userId,
+        })
         .returning();
       return toItem(row!);
     },
@@ -81,10 +87,12 @@ export function memoryCatalogRepository(): CatalogRepository {
       store.set(item.id, { item, ownerId: userId });
       return item;
     },
-    async update(id, input, userId) {
+    async update(id, { color, ...input }, userId) {
       const entry = own(id, userId);
       if (!entry) return undefined;
-      entry.item = { ...entry.item, ...input };
+      const { color: before, ...item } = entry.item;
+      const after = color === undefined ? before : color;
+      entry.item = { ...item, ...input, ...(after && { color: after }) };
       return entry.item;
     },
     async remove(id, userId) {

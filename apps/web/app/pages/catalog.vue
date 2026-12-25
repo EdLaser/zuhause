@@ -9,6 +9,7 @@ onMounted(async () => {
     loadError.value = "Der Katalog konnte nicht geladen werden. Läuft der Server?";
 });
 const notice = ref<string>();
+const managingPalettes = ref(false);
 
 // --- list ----------------------------------------------------------------------------------
 const query = ref("");
@@ -49,6 +50,7 @@ const form = reactive({
   height: null as number | null,
   category: "other" as FurnitureCategory,
   categoryTouched: false,
+  color: undefined as string | undefined,
 });
 const formError = ref<string>();
 watch(
@@ -74,6 +76,7 @@ async function addManual() {
       },
       source: { type: "manual" },
       category: form.category,
+      ...(form.color && { color: form.color }),
     });
     notice.value = `„${name}“ ist jetzt im Katalog.`;
     Object.assign(form, {
@@ -82,6 +85,7 @@ async function addManual() {
       depth: null,
       height: null,
       categoryTouched: false,
+      color: undefined,
     });
   } catch {
     formError.value = "Speichern hat nicht geklappt. Versuch es noch einmal.";
@@ -96,6 +100,7 @@ const draft = reactive({
   depth: 0 as number | null,
   height: 0 as number | null,
   category: "other" as FurnitureCategory,
+  color: undefined as string | undefined,
 });
 const draftError = ref<string>();
 
@@ -109,6 +114,7 @@ function startEdit(item: CatalogItem) {
     depth: mmToCm(item.dimensions.depth),
     height: mmToCm(item.dimensions.height),
     category: item.category,
+    color: item.color,
   });
 }
 
@@ -126,6 +132,7 @@ async function saveEdit(id: string) {
         height: cmToMm(draft.height!),
       },
       category: draft.category,
+      color: draft.color ?? null,
     });
     editing.value = undefined;
   } catch {
@@ -211,9 +218,17 @@ useHead({ title: "Katalog · zuhause" });
                 "
               />
             </Field>
+            <ColorField v-model="form.color" />
             <p v-if="formError" class="error" role="alert">{{ formError }}</p>
             <Button type="submit" class="ink">In den Katalog</Button>
           </form>
+
+          <section class="block" aria-labelledby="palettes-title">
+            <h3 id="palettes-title" class="sub">Farbpaletten</h3>
+            <p class="hint">Eigene Farben für die Möbel im Katalog und in deinen Wohnungen.</p>
+            <Button @click="managingPalettes = true">Eigene Paletten</Button>
+            <ColorPaletteDialog v-model="managingPalettes" />
+          </section>
         </aside>
 
         <section class="list" aria-labelledby="list-title">
@@ -252,7 +267,10 @@ useHead({ title: "Katalog · zuhause" });
               <li v-for="item in group.items" :key="item.id" class="item">
                 <div class="row">
                   <span class="thumb"
-                    ><PieceBlock :dimensions="item.dimensions" :scale-mm="scaleMm"
+                    ><PieceBlock
+                      :dimensions="item.dimensions"
+                      :scale-mm="scaleMm"
+                      :color="item.color"
                   /></span>
                   <span v-if="item.image" class="photo"
                     ><img :src="item.image" alt="" referrerpolicy="no-referrer" loading="lazy"
@@ -324,6 +342,7 @@ useHead({ title: "Katalog · zuhause" });
                       "
                     />
                   </Field>
+                  <ColorField v-model="draft.color" />
                   <p v-if="draftError" class="error" role="alert">{{ draftError }}</p>
                   <div class="edit-actions">
                     <Button type="submit" class="ink">Speichern</Button>
@@ -385,6 +404,11 @@ h1 {
 }
 .block:last-child {
   border-bottom: 0;
+}
+.hint {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
 }
 .sub {
   margin: 0;

@@ -5,7 +5,7 @@ export type Pattern = "planks" | "herringbone" | "tiles" | "grain" | "speckle" |
 
 export interface Finish {
   label: string;
-  /** Custom property in main.css; swatches and the 3D view read the same one. */
+  /** Custom property in main.css; swatches and the 3D view read the same one. A dyed piece has a hex code. */
   color: string;
   pattern?: Pattern;
   /** 0 mirror-smooth, 1 fully matt. */

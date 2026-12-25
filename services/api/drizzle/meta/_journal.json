@@ -43,6 +43,13 @@
       "when": 1798190914719,
       "tag": "0005_numerous_johnny_blaze",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798202464613,
+      "tag": "0006_spooky_maverick",
+      "breakpoints": true
     }
   ]
 }
