@@ -19,6 +19,9 @@ import {
   type Plan,
   type Point,
   type Room,
+  planeOf,
+  rectangleSides,
+  movedWall,
 } from "@zuhause/core";
 import type { Box, SizeOnPiece } from "~/utils/measurements";
 
@@ -144,7 +147,7 @@ function openingSymbol(opening: Opening) {
       return {
         door: line(hinge, open),
         arc: pointsAttr(swing.slice(1).map(screen)),
-        ink: index < 0 ? "var(--ink)" : roomPlane(index).ink,
+        ink: index < 0 ? "var(--ink)" : roomPlane(planeOf(plan.value.rooms, index)).ink,
       };
     })();
   return {
@@ -181,6 +184,18 @@ function addOpeningAt(e: PointerEvent) {
 }
 
 // --- walls of the selected room, to drag them -----------------------------------------------
+/** The wall that moves when the one being edited gets a new length. */
+const movingWall = computed(() => {
+  const [room, marked] = [editor.selectedRoom.value, editor.markedWall.value];
+  return room && marked !== undefined ? movedWall(room, marked) : undefined;
+});
+/** The panel names the walls of any other shape than a rectangle by number, and so do the grips. */
+const numbered = computed(
+  () =>
+    !!editor.selectedRoom.value &&
+    !editor.readonly &&
+    !rectangleSides(editor.selectedRoom.value.outline),
+);
 const walls = computed(() => {
   const room = editor.selectedRoom.value;
   if (!room || editor.readonly) return [];
@@ -203,6 +218,9 @@ const walls = computed(() => {
       path: line(a, b),
       grip: { x: a.x + (b.x - a.x) * at, y: a.y + (b.y - a.y) * at },
       cursor: cursors[((Math.round(angle / 45) % 4) + 4) % 4],
+      number: numbered.value ? index + 1 : undefined,
+      size: numbered.value ? 18 : 10,
+      arrow: movingWall.value === index ? angle : undefined,
     };
   });
 });
@@ -647,7 +665,7 @@ interface EdgeLabel {
  * is where on the stretch it stands, from 0 to 1.
  */
 function edgeLabel(room: Room, a: Point, b: Point, along = 0.5) {
-  const ink = roomPlane(plan.value.rooms.indexOf(room)).ink;
+  const ink = roomPlane(planeOf(plan.value.rooms, plan.value.rooms.indexOf(room))).ink;
   const sa = screen(a);
   const sb = screen(b);
   const len = Math.hypot(sb.x - sa.x, sb.y - sa.y) || 1;
@@ -655,8 +673,9 @@ function edgeLabel(room: Room, a: Point, b: Point, along = 0.5) {
   const mid = { x: sa.x + (sb.x - sa.x) * along, y: sa.y + (sb.y - sa.y) * along };
   const text = formatLength(Math.hypot(b.x - a.x, b.y - a.y));
   const box = { w: text.length * 8 + 4, h: 16 };
-  // Clear the wall by half the label's extent across it, plus a gap.
-  const gap = Math.abs(n.x) * (box.w / 2 + 8) + Math.abs(n.y) * (box.h / 2 + 6);
+  // Clear the wall by half the label's extent across it, plus a gap. A number needs more of it.
+  const wider = numbered.value && room === editor.selectedRoom.value ? 4 : 0;
+  const gap = wider + Math.abs(n.x) * (box.w / 2 + 8) + Math.abs(n.y) * (box.h / 2 + 6);
   const inward = { x: mid.x + n.x * gap, y: mid.y + n.y * gap };
   const at = insideRoom(room.outline, inward)
     ? inward
@@ -682,16 +701,20 @@ function boxWithin(outline: Point[] | undefined, p: Point, box: { w: number; h: 
 const ALONG_WALL = [0.5, 0.35, 0.65, 0.2, 0.8];
 
 /**
- * The lengths of all walls: inside the room where furniture leaves space, otherwise in front of
+ * The lengths of the walls of `rooms`: inside the room where furniture leaves space, otherwise in front of
  * the apartment along the wall. `taken` are labels already there.
  */
-function allEdgeLabels(taken: EdgeLabel[], measured: (room: Room, edge: number) => boolean) {
+function placedEdgeLabels(
+  rooms: readonly Room[],
+  taken: EdgeLabel[] = [],
+  measured: (room: Room, edge: number) => boolean = () => false,
+) {
   const labels = [...taken];
   const clear = (at: Point, box: { w: number; h: number }) =>
     free(at.x, at.y, box) &&
     !boxesOverlap(scaleBarBox.value, boxAt(at, box)) &&
     labels.every((l) => !boxesOverlap(boxAt(l.at, l.box), boxAt(at, box)));
-  for (const room of plan.value.rooms)
+  for (const room of rooms)
     room.outline.forEach((a, edge) => {
       if (measured(room, edge)) return;
       const b = room.outline[(edge + 1) % room.outline.length]!;
@@ -709,8 +732,6 @@ function allEdgeLabels(taken: EdgeLabel[], measured: (room: Room, edge: number) 
         if (length >= flat.w && boxWithin(undefined, at, box) && clear(at, box))
           return labels.push({ at, box, text, angle, ink: "var(--ink)" });
       }
-      // The selected room always shows its walls.
-      if (editor.selectedRoom.value === room) labels.push(tries[0]!);
     });
   return labels;
 }
@@ -731,12 +752,17 @@ const edgeLabels = computed<EdgeLabel[]>(() => {
       edgeLabel(room, corner(opening.edge), placed.a),
       edgeLabel(room, placed.b, corner(opening.edge + 1)),
     ].filter((l) => l.length > l.box.w && free(l.at.x, l.at.y, l.box, opening.id));
-    return all ? allEdgeLabels(beside, (r, edge) => r === room && edge === opening.edge) : beside;
+    return all
+      ? placedEdgeLabels(plan.value.rooms, beside, (r, edge) => r === room && edge === opening.edge)
+      : beside;
   }
-  if (all) return allEdgeLabels([], () => false);
-  return (
-    room?.outline.map((a, i) => edgeLabel(room, a, room.outline[(i + 1) % room.outline.length]!)) ??
-    []
+  // The selected room's come first: they get the best places.
+  const others = all ? plan.value.rooms.filter((r) => r !== room) : [];
+  // The arrow stands where the moving wall has its label.
+  return placedEdgeLabels(
+    room ? [room, ...others] : others,
+    [],
+    (r, edge) => r === room && edge === movingWall.value,
   );
 });
 
@@ -793,7 +819,7 @@ const roomLabels = computed(() => {
         name: room.name,
         area: `${(area(room.outline) / 1e6).toFixed(1).replace(".", ",")} m²`,
         at,
-        ink: roomPlane(index).ink,
+        ink: roomPlane(planeOf(plan.value.rooms, index)).ink,
       },
     ];
   });
@@ -871,7 +897,8 @@ const pieceSizes = computed(() => {
       );
     if (spot) {
       taken.push(spot.box);
-      const ink = roomIndex < 0 ? "var(--ink)" : roomPlane(roomIndex).ink;
+      const ink =
+        roomIndex < 0 ? "var(--ink)" : roomPlane(planeOf(plan.value.rooms, roomIndex)).ink;
       labels.push({ id: item.id, at: spot.at, lines: spot.lines, angle: 0, ink });
       continue;
     }
@@ -918,7 +945,7 @@ const widthLine = computed(() => {
     ].every((p) => insideRoom(room.outline, p)) &&
     free(cx, (c.y + c.textY) / 2, { w: Math.max(x2 - x1, label.w), h: 30 }, item.id);
   const at = candidates.find(fits);
-  return at && { x1, x2, ...at, text, ink: roomPlane(roomIndex).ink };
+  return at && { x1, x2, ...at, text, ink: roomPlane(planeOf(plan.value.rooms, roomIndex)).ink };
 });
 
 const draftPreview = computed(() => {
@@ -1000,7 +1027,7 @@ const isSelectedRoom = (id: string) =>
         :points="pointsAttr(room.outline)"
         class="room"
         :class="{ selected: isSelectedRoom(room.id) }"
-        :style="{ fill: roomPlane(index).fill }"
+        :style="{ fill: roomPlane(planeOf(plan.rooms, index)).fill }"
         data-kind="room"
         :data-id="room.id"
       />
@@ -1069,7 +1096,23 @@ const isSelectedRoom = (id: string) =>
         <path :d="wall.path" class="reach" />
         <path v-if="editor.markedWall.value === wall.index" :d="wall.path" class="marked" />
         <circle :cx="wall.grip.x" :cy="wall.grip.y" r="16" class="reach" />
-        <rect :x="wall.grip.x - 5" :y="wall.grip.y - 5" width="10" height="10" class="grip" />
+        <!-- The wall that moves when the marked one gets a new length. -->
+        <path
+          v-if="wall.arrow !== undefined"
+          d="M-26 0H26M-19 -7L-26 0L-19 7M19 -7L26 0L19 7"
+          :transform="`translate(${wall.grip.x} ${wall.grip.y}) rotate(${wall.arrow})`"
+          class="arrow"
+        />
+        <rect
+          :x="wall.grip.x - wall.size / 2"
+          :y="wall.grip.y - wall.size / 2"
+          :width="wall.size"
+          :height="wall.size"
+          class="grip"
+        />
+        <text v-if="wall.number" :x="wall.grip.x" :y="wall.grip.y" class="number">
+          {{ wall.number }}
+        </text>
       </g>
     </g>
     <g
@@ -1272,6 +1315,20 @@ const isSelectedRoom = (id: string) =>
   fill: var(--paper);
   stroke: var(--ink);
   stroke-width: 1.5;
+}
+.wall-grips .number {
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--ink);
+  pointer-events: none;
+}
+.wall-grips .arrow {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  pointer-events: none;
 }
 .wall-grips .marked {
   fill: none;

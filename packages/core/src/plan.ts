@@ -28,10 +28,22 @@ export function normalizeAngle(degrees: number): number {
   return ((degrees % 360) + 360) % 360;
 }
 
-export const addRoom = (plan: Plan, room: Room): Plan => ({
-  ...plan,
-  rooms: [...plan.rooms, room],
-});
+/** How many colours the sequence of room colours has before it starts over. */
+export const ROOM_PLANE_COUNT = 5;
+
+/** The place in the sequence of room colours that the room at `index` has. */
+export const planeOf = (rooms: readonly Pick<Room, "plane">[], index: number): number =>
+  (rooms[index]?.plane ?? index) % ROOM_PLANE_COUNT;
+
+/** Adds a room. Once a removed room has left a gap in the colours, it takes the one used least. */
+export function addRoom(plan: Plan, room: Room): Plan {
+  const { rooms } = plan;
+  if (room.plane !== undefined || rooms.every((r) => r.plane === undefined))
+    return { ...plan, rooms: [...rooms, room] };
+  const uses = Array.from({ length: ROOM_PLANE_COUNT }, () => 0);
+  for (const i of rooms.keys()) uses[planeOf(rooms, i)]! += 1;
+  return { ...plan, rooms: [...rooms, { ...room, plane: uses.indexOf(Math.min(...uses)) }] };
+}
 
 export const updateRoom = (plan: Plan, id: string, patch: Partial<Omit<Room, "id">>): Plan => ({
   ...plan,
@@ -40,7 +52,12 @@ export const updateRoom = (plan: Plan, id: string, patch: Partial<Omit<Room, "id
 
 export const removeRoom = (plan: Plan, id: string): Plan => ({
   ...plan,
-  rooms: plan.rooms.filter((r) => r.id !== id),
+  // Rooms that move up in the list keep the colour they have.
+  rooms: plan.rooms.flatMap((r, i) => {
+    if (r.id === id) return [];
+    const movesUp = plan.rooms.slice(0, i).some((other) => other.id === id);
+    return movesUp && r.plane === undefined ? { ...r, plane: planeOf(plan.rooms, i) } : r;
+  }),
   // Doors and windows go with the wall they are in.
   ...(plan.openings && { openings: plan.openings.filter((o) => o.room !== id) }),
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { area, type Project } from "@zuhause/core";
+import { area, type Project, planeOf } from "@zuhause/core";
 
 const api = useApi();
 const online = useOnline();
@@ -68,7 +68,12 @@ useHead({ title: "Projekte · zuhause" });
             <span class="plan">
               <PlanThumb
                 v-if="p.plan.rooms.length"
-                :rooms="p.plan.rooms.map((r, i) => ({ outline: r.outline, plane: i }))"
+                :rooms="
+                  p.plan.rooms.map((r, i, rooms) => ({
+                    outline: r.outline,
+                    plane: planeOf(rooms, i),
+                  }))
+                "
                 :mm-per-px="PLAN_THUMB_MM_PER_PX"
                 shell
               />

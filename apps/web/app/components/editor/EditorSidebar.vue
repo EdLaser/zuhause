@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { area, containsPoint, guessCategory, type CreateCatalogItem } from "@zuhause/core";
+import { area, containsPoint, guessCategory, type CreateCatalogItem, planeOf } from "@zuhause/core";
 import type { ConfirmedImport } from "../catalog/ImportPreview.vue";
 
 const editor = useEditor();
@@ -8,6 +8,7 @@ const {
   issues,
   selectedFurniture,
   selectedRoom,
+  removedRoom,
   selectedOpening,
   focusRoom,
   selection,
@@ -187,6 +188,20 @@ watch(tool, async (t, before) => {
       <h2 id="look-title" class="sec-title">Stil und Material</h2>
       <EditorLookPanel />
     </section>
+
+    <!-- Always there, so screen readers hear what appears in it. -->
+    <div role="status">
+      <section v-if="removedRoom" class="sec removed">
+        <p>
+          <strong>{{ removedRoom.name }}</strong> ist entfernt.
+          <template v-if="removedRoom.left === 1">Ein Möbelstück bleibt im Plan stehen.</template>
+          <template v-else-if="removedRoom.left"
+            >{{ removedRoom.left }} Möbelstücke bleiben im Plan stehen.</template
+          >
+        </p>
+        <Button @click="editor.undo()">Raum zurückholen</Button>
+      </section>
+    </div>
 
     <section
       v-if="selectedFurniture && verdict"
@@ -370,7 +385,7 @@ watch(tool, async (t, before) => {
           >
             <span class="thumb-cell">
               <PlanThumb
-                :rooms="[{ outline: room.outline, plane: index }]"
+                :rooms="[{ outline: room.outline, plane: planeOf(plan.rooms, index) }]"
                 :mm-per-px="ROOM_THUMB_MM_PER_PX"
               />
             </span>
@@ -493,6 +508,15 @@ watch(tool, async (t, before) => {
 </template>
 
 <style scoped>
+.removed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.removed p {
+  margin: 0;
+}
 .sidebar {
   /* Contains the absolutely positioned screen-reader table header, so it cannot stretch the page. */
   position: relative;

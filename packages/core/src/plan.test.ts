@@ -5,7 +5,9 @@ import {
   normalizeAngle,
   placementIssues,
   planBounds,
+  planeOf,
   removeFurniture,
+  removeRoom,
   snap,
   snapAngle,
   updateFurniture,
@@ -120,5 +122,26 @@ describe("planBounds", () => {
   test("covers rooms and furniture", () => {
     const plan = addFurniture(addRoom(emptyPlan(), room), piece("a", 5000, 1000));
     expect(planBounds(plan)).toEqual({ min: { x: 0, y: 0 }, max: { x: 5500, y: 3000 } });
+  });
+});
+
+const named = (id: string): Room => ({ ...room, id });
+const planes = (plan: { rooms: Room[] }) => plan.rooms.map((_, i) => planeOf(plan.rooms, i));
+
+describe("room colours", () => {
+  const rooms = [named("a"), named("b"), named("c")];
+
+  test("go by drawing order and start over after five", () => {
+    const six = [...rooms, ...rooms];
+    expect(planes({ rooms: six })).toEqual([0, 1, 2, 3, 4, 0]);
+    expect(addRoom({ ...emptyPlan(), rooms }, room).rooms.at(-1)).toEqual(room);
+  });
+  test("stay when an earlier room is removed; a new room fills the gap", () => {
+    const plan = removeRoom({ ...emptyPlan(), rooms }, "a");
+    expect(planes(plan)).toEqual([1, 2]);
+    expect(planes(addRoom(plan, room))).toEqual([1, 2, 0]);
+  });
+  test("removing the last room leaves the others untouched", () => {
+    expect(removeRoom({ ...emptyPlan(), rooms }, "c").rooms).toEqual(rooms.slice(0, 2));
   });
 });

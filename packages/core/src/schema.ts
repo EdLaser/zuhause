@@ -60,6 +60,8 @@ export const Room = z.object({
   /** Finishes chosen for this room; left out, the plan's style decides. */
   floor: FloorFinish.optional(),
   wall: WallFinish.optional(),
+  /** Place in the sequence of room colours; left out, the room's place in the list decides. */
+  plane: z.int().min(0).optional(),
 });
 export type Room = z.infer<typeof Room>;
 

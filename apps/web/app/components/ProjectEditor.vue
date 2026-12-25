@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { planeOf } from "@zuhause/core";
 import type { Project } from "@zuhause/core";
 import type { PlanView } from "~/composables/usePlanEditor";
 
@@ -68,7 +69,7 @@ const scaleBar = computed(() => {
         :aria-pressed="selection?.kind === 'room' && selection.id === room.id"
         @click="editor.fitRoom(room.id)"
       >
-        <i :style="{ background: roomPlane(index).fill }" />{{ room.name }}
+        <i :style="{ background: roomPlane(planeOf(plan.rooms, index)).fill }" />{{ room.name }}
       </button>
     </nav>
     <main class="stage">

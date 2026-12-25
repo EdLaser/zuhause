@@ -121,8 +121,15 @@ export function usePlanEditor(project: Project, shareToken?: string) {
   }
   const canUndo = computed(() => history.value.past.length > 0);
   const canRedo = computed(() => history.value.future.length > 0);
-  const undoChange = () => (history.value = undo(history.value));
-  const redoChange = () => (history.value = redo(history.value));
+  /** Goes through the history. A room that comes back that way is selected, as it was before. */
+  function travel(step: typeof undo) {
+    const before = new Set(plan.value.rooms.map((r) => r.id));
+    history.value = step(history.value);
+    const back = plan.value.rooms.filter((r) => !before.has(r.id));
+    if (back.length === 1) selection.value = { kind: "room", id: back[0]!.id };
+  }
+  const undoChange = () => travel(undo);
+  const redoChange = () => travel(redo);
 
   // --- selection -------------------------------------------------------------
   const selectedFurniture = computed(() =>
@@ -269,19 +276,22 @@ export function usePlanEditor(project: Project, shareToken?: string) {
   /** The wall of the selected room whose length is being edited, shown on the plan. */
   const markedWall = ref<number>();
   watch(selection, () => (markedWall.value = undefined));
+  /** What kept a wall of the selected room from its last new place, until something changes. */
+  const wallRefusal = ref<ResizeRefusal>();
+  watch([plan, selection], () => (wallRefusal.value = undefined), { flush: "sync" });
 
-  /** Gives a wall of a room a new length, or says what keeps it from changing. */
-  function resizeWall(id: string, edge: number, length: number): ResizeRefusal | undefined {
+  /** Gives a wall of a room a new length, unless `wallRefusal` says what keeps it from changing. */
+  function resizeWall(id: string, edge: number, length: number) {
     const next = setWallLength(plan.value, id, edge, length, { shared: moveNeighbours.value });
-    if (typeof next === "string") return next;
-    apply(next);
-    return undefined;
+    if (typeof next === "string") wallRefusal.value = next;
+    else apply(next);
   }
 
   /** Shows a wall moved out of its room by `by` from where it is in `before`, as far as it can go. */
   function dragWall(before: Plan, id: string, edge: number, by: number) {
     const next = moveWall(before, id, edge, by, { shared: moveNeighbours.value });
-    if (typeof next !== "string") preview(next);
+    if (typeof next === "string") wallRefusal.value = next;
+    else preview(next);
   }
 
   const setStyle = (style: StyleId) => apply({ ...plan.value, style });
@@ -296,9 +306,19 @@ export function usePlanEditor(project: Project, shareToken?: string) {
     const s = selection.value;
     if (!s) return;
     const remove = { furniture: removeFurniture, room: removeRoom, opening: removeOpening }[s.kind];
+    const room = selectedRoom.value;
+    const left = room
+      ? plan.value.furniture.filter((f) => containsPoint(room.outline, f.position)).length
+      : 0;
     apply(remove(plan.value, s.id));
     selection.value = undefined;
+    if (room) removal.value = { name: room.name, left, plan: plan.value };
   }
+  const removal = shallowRef<{ name: string; left: number; plan: Plan }>();
+  /** The room just removed and how many pieces stood in it, until the next change or selection. */
+  const removedRoom = computed(() =>
+    removal.value?.plan === plan.value && !selection.value ? removal.value : undefined,
+  );
 
   function zoomBy(factor: number) {
     const c = { x: canvasSize.value.width / 2, y: canvasSize.value.height / 2 };
@@ -554,6 +574,8 @@ export function usePlanEditor(project: Project, shareToken?: string) {
     changeRoom,
     moveNeighbours,
     markedWall,
+    wallRefusal,
+    removedRoom,
     resizeWall,
     dragWall,
     rotateSelected,
