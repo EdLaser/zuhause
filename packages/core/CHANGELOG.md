@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/EdLaser/zuhause/compare/core-v0.3.0...core-v0.4.0) (2026-12-25)
+
+
+### Features
+
+* **core:** work out where one can stand and walk in a plan ([#23](https://github.com/EdLaser/zuhause/issues/23)) ([5df995b](https://github.com/EdLaser/zuhause/commit/5df995ba989d3284d96ae02b2a403d756fd3cfd7ffdd22a4f0b9ca73bd4675b7))
+* **web:** walk freely through the rooms with joystick or keyboard ([#30](https://github.com/EdLaser/zuhause/issues/30)) ([d5cf58e](https://github.com/EdLaser/zuhause/commit/d5cf58e41f1114cc04cd89155ea30cc7410eed93c0de3745414653c54a3eebf1))
+
 ## [0.3.0](https://github.com/EdLaser/zuhause/compare/core-v0.2.0...core-v0.3.0) (2026-12-25)
 
 
