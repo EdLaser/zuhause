@@ -2,8 +2,10 @@
 import {
   area,
   containsPoint,
+  DEFAULT_CEILING_HEIGHT,
   DEFAULT_STYLE,
   footprint,
+  headroom,
   tourRoute,
   tourStops,
   clearLine,
@@ -16,7 +18,7 @@ import {
 import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from "three";
 import {
   dragGaze,
-  EYE_HEIGHT,
+  eyeHeight,
   gazeDirection,
   headingTo,
   naturalFov,
@@ -74,12 +76,20 @@ const offStop = () => {
   const at = stop.value?.position;
   return !at || Math.hypot(at.x - position.value.x, at.y - position.value.y) > 1;
 };
-/** The room one is in; in a doorway, the one left or entered last. */
-const room = computed(
-  () =>
+/** The room one is in; inside the wall of a doorway still the one just left. */
+const room = computed<Room | undefined>(
+  (before) =>
     plan.value.rooms.find((r) => containsPoint(r.outline, position.value)) ??
+    plan.value.rooms.find((r) => r.id === before?.id) ??
     plan.value.rooms.find((r) => r.id === stop.value?.room),
 );
+
+const { height: person } = usePersonHeight();
+/** Eye height in metres, lower where one has to duck. */
+const eyes = computed(() => {
+  const ceiling = plan.value.ceilingHeight ?? DEFAULT_CEILING_HEIGHT;
+  return eyeHeight(person.value, headroom(space.value, ceiling, position.value)) * M;
+});
 
 const roomOf = (s: TourStop) => plan.value.rooms.find((r) => r.id === s.room);
 const middleOf = (r: Room) => standpoint(r.outline, plan.value.furniture).to;
@@ -363,7 +373,7 @@ const markers = computed<Marker[]>(() => {
 
   const onFloor = inView.map(({ target, at, aside, metres, name, label }): Marker => {
     const p = new Vector3(at.x * M, 0, at.y * M);
-    const distance = Math.hypot(metres, EYE_HEIGHT);
+    const distance = Math.hypot(metres, eyes.value);
     const close = -p.clone().applyMatrix4(camera.matrixWorldInverse).z < 0.3;
     p.project(camera);
     // Right in front of one's feet: at the lower edge, in the direction it lies.
@@ -379,7 +389,7 @@ const markers = computed<Marker[]>(() => {
         zIndex: Math.max(1, 1000 - Math.round(distance * 10)),
         "--across": `${across}px`,
         // Seen at a slant, a disc is as flat as the view is shallow.
-        "--deep": `${Math.max(9, (across * EYE_HEIGHT) / distance)}px`,
+        "--deep": `${Math.max(9, (across * eyes.value) / distance)}px`,
       },
     };
   });
@@ -457,13 +467,13 @@ function draw(now: number) {
 function placeCamera() {
   camera.fov = fov.value;
   camera.aspect = size.value.width / size.value.height;
-  camera.position.set(position.value.x * M, EYE_HEIGHT, position.value.y * M);
+  camera.position.set(position.value.x * M, eyes.value, position.value.y * M);
   camera.lookAt(camera.position.clone().add(new Vector3(...gazeDirection(gaze.value))));
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
 }
 
-watch([position, gaze, fov, size], () => stage?.requestDraw());
+watch([position, gaze, fov, size, eyes], () => stage?.requestDraw());
 watch([plan, issues, marked], () => {
   built?.dispose();
   built = undefined;
@@ -610,6 +620,7 @@ onBeforeUnmount(() => {
       </button>
       <div class="where">
         <span v-if="room" class="caption">{{ room.name }}</span>
+        <EditorTourPerson />
         <div v-if="doorless && !readonly && !hintClosed" class="hint">
           <p>Von hier führt noch keine Tür weiter. Andere Räume erreichst du über die Karte.</p>
           <div>

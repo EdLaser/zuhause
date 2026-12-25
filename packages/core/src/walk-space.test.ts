@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { containsPoint, footprint } from "./geometry.ts";
 import type { FurnitureItem, Opening, Plan, Point, Room } from "./schema.ts";
-import { BODY_RADIUS, clearLine, walkBy, walkSpace } from "./walk-space.ts";
+import { BODY_RADIUS, clearLine, headroom, walkBy, walkSpace } from "./walk-space.ts";
 
 const room = (id: string, x: number, y: number, w: number, h: number): Room => ({
   id,
@@ -64,6 +64,37 @@ describe("walkBy", () => {
     expect(walk(flat(gap, [door]), middle, { x: 40, y: 0 }).x).toBeGreaterThan(5000);
   });
 
+  describe("whoever heads for a door gets through", () => {
+    const cases = [0, 150].flatMap((gap) =>
+      [700, 900].flatMap((width) =>
+        (["in", "out"] as const).map((swing) => ({ gap, width, swing })),
+      ),
+    );
+    test.each(cases)("$width wide, opening $swing, gap $gap", ({ gap, width, swing }) => {
+      const plan = flat(gap, [{ ...door, width, swing, hinge: "start" }]);
+      const wall = { x: 4000 + gap / 2, y: door.at };
+      for (const side of [-1, 1])
+        for (const degrees of [-60, -45, -30, -15, 0, 15, 30, 45, 60])
+          for (const beside of [-300, -150, 0, 150, 300]) {
+            // Aimed at a spot in or just beside the door, from 700 mm away.
+            const angle = (degrees * Math.PI) / 180;
+            const by = { x: Math.cos(angle) * side * 40, y: Math.sin(angle) * 40 };
+            const from = { x: wall.x - by.x * 17.5, y: wall.y + beside - by.y * 17.5 };
+            const end = walk(plan, from, by, 60);
+            expect(Math.sign(end.x - wall.x)).toBe(side);
+          }
+    });
+  });
+
+  test("next to a door one can still stand at the wall and walk along it", () => {
+    const plan = flat(0, [door]);
+    const atWall = walk(plan, { x: 3000, y: 2400 }, { x: 40, y: 0 });
+    expect(atWall).toEqual({ x: expect.closeTo(4000 - BODY_RADIUS, 0), y: 2400 });
+    const past = walk(plan, { x: 3700, y: 400 }, { x: 5, y: 40 }, 60);
+    expect(past.x).toBeLessThan(4000);
+    expect(past.y).toBeGreaterThan(2500);
+  });
+
   test("windows and front doors do not, nor do rooms without a door", () => {
     const front: Opening = { ...door, id: "front", edge: 3 };
     const window: Opening = { ...door, kind: "window", sill: 0 };
@@ -118,6 +149,17 @@ describe("walkBy", () => {
     }
     expect(visited).toEqual(new Set(["left", "right"]));
   });
+});
+
+test("headroom sinks towards a doorway lower than the ceiling", () => {
+  const space = walkSpace(flat(150, [door]));
+  const at = (x: number) => headroom(space, 2500, { x, y: door.at });
+  expect(at(1000)).toBe(2500);
+  expect(at(4075)).toBe(2000);
+  expect(at(3500)).toBeGreaterThan(2000);
+  expect(at(3500)).toBeLessThan(2500);
+  // The wall beside it is no lintel, and a low ceiling counts everywhere.
+  expect(headroom(space, 1800, { x: 4075, y: door.at })).toBe(1800);
 });
 
 test("a line is clear when neither walls nor furniture are in the way", () => {

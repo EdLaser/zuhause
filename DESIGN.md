@@ -431,6 +431,7 @@ The same drawing from inside, at eye level: ink edges, closed rooms with a plain
 - **Switch:** "Rundgang" is the third cell next to 2D and 3D. The zoom group ends in "Geradeaus" instead of "Einpassen".
 - **Room name:** a small ink block top-left, like the comparison's captions.
 - **Ways:** paper discs with a 2px ink rim lying on the floor. In a doorway the disc carries a small ruled sign with the next room's name. Hovered, both turn ink; yellow stays with tools and actions.
+- **Person:** below the room name, a small ruled label with the body height ("170 cm groß") that opens its field. It adds "gebückt" when the ceiling is lower.
 - **Joystick:** on touch screens a paper square with 1px axes and an ink handle, bottom-right. It never shows with a mouse alone.
 - **Keys:** with a mouse, a small ruled note names the walking keys until they were used once.
 - **Map:** the rooms in their plane colours on paper with a 1px ink frame, bottom-left. One's own position is an ink dot with a paper rim and a translucent ink wedge for the view; the current room has the 3px outline. Every room is a button.

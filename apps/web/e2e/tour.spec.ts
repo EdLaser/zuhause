@@ -178,6 +178,81 @@ test("walk freely with the keyboard, as far as the walls allow", async ({ page, 
   await expect(page.getByRole("button", { name: "Zu Diele" })).toBeVisible();
 });
 
+test("walk through three rooms in one go", async ({ page, project }) => {
+  // Walls of 20 cm between the rooms; the first door stands open into the way.
+  const names = ["Flur", "Diele", "Bad"];
+  const three = {
+    rooms: names.map((name, i) => ({
+      id: name,
+      name,
+      outline: [
+        { x: 0, y: i * 1900 },
+        { x: 1500, y: i * 1900 },
+        { x: 1500, y: i * 1900 + 1700 },
+        { x: 0, y: i * 1900 + 1700 },
+      ],
+    })),
+    furniture: [],
+    openings: names.slice(0, 2).map((room) => ({
+      id: `door-${room}`,
+      kind: "door",
+      room,
+      edge: 2,
+      at: 750,
+      width: 900,
+      height: 2000,
+      sill: 0,
+      hinge: "start",
+      swing: "in",
+    })),
+  };
+  await page.request.patch(`${API}/projects/${project.id}`, { data: { plan: three } });
+  await page.goto(`/projects/${project.id}?view=tour&room=Flur`);
+  const stage = page.getByRole("application", { name: /^Rundgang/ });
+  await expect(stage).toHaveAccessibleName("Rundgang, Flur");
+  // Every name the stage takes on the way, to notice jumping back in the thickness of a wall.
+  await stage.evaluate((el) => {
+    const seen: (string | null)[] = [el.ariaLabel];
+    Object.assign(window, { seen });
+    new MutationObserver(() => seen.push(el.ariaLabel)).observe(el, {
+      attributeFilter: ["aria-label"],
+    });
+  });
+  await page.keyboard.down("s");
+  await expect(stage).toHaveAccessibleName("Rundgang, Bad", { timeout: 15_000 });
+  await page.keyboard.up("s");
+  await page.keyboard.down("w");
+  await expect(stage).toHaveAccessibleName("Rundgang, Flur", { timeout: 15_000 });
+  await page.keyboard.up("w");
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  expect(seen.map((name) => name.replace("Rundgang, ", ""))).toEqual([
+    "Flur",
+    "Diele",
+    "Bad",
+    "Diele",
+    "Flur",
+  ]);
+});
+
+test("the person can be made taller or smaller", async ({ page, project }) => {
+  await page.request.patch(`${API}/projects/${project.id}`, {
+    data: { plan: { ...row, ceilingHeight: 1800 } },
+  });
+  await page.goto(`/projects/${project.id}?view=tour&room=Flur`);
+  await page.getByRole("button", { name: "170 cm groß" }).click();
+  const field = page.getByRole("spinbutton", { name: "Körpergröße in Zentimetern" });
+  await field.fill("120");
+  await field.press("Tab");
+  await expect(page.getByRole("button", { name: "120 cm groß" })).toBeVisible();
+  await field.fill("195");
+  await field.press("Tab");
+  // Taller than the room is high.
+  await expect(page.getByRole("button", { name: "195 cm groß, gebückt" })).toBeVisible();
+  // It stays that way on the next visit.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "195 cm groß, gebückt" })).toBeVisible();
+});
+
 test("on a touch screen a joystick walks", async ({ page, project, browser }) => {
   await page.request.patch(`${API}/projects/${project.id}`, { data: { plan: row } });
   const touch = await browser.newContext({

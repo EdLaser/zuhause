@@ -259,9 +259,15 @@ way and otherwise directly.
 One can also walk freely: with W/A/S/D and the arrow keys, or on touch screens with a joystick
 (`TourStick.vue`, up walks and sideways turns). `steering.ts` collects both into one wish per frame.
 `walkBy` in `@zuhause/core` (`walk-space.ts`) moves a body of 40 cm across the plan: it slides along
-walls, open door leaves and furniture, and passes doors and doorways between rooms. Afterwards the
+walls and furniture, and passes doors and doorways between rooms. Whoever heads for a doorway but
+would catch on the wall beside it is led in, and open door leaves stop nobody. Afterwards the
 nearest stop in a clear line is the one to go on from, so markers, map and links keep working. A
 click on any free spot of the floor in sight goes right there.
+
+The person's height is set on the stage (`TourPerson.vue`) and kept in the browser
+(`usePersonHeight`), because it belongs to whoever looks and not to the plan. The eyes are at 94 % of
+it (`eyeHeight`), or lower where `headroom` leaves less: under a low ceiling and in low doorways the
+person ducks.
 
 Shared links open the tour as well: `/shared/<token>?view=tour&room=<id>`. "Teilen" copies such an
 address next to the plain link to view.

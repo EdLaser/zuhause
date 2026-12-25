@@ -3,6 +3,17 @@ import type { Vec3 } from "./camera.ts";
 
 /** Eye height in metres when standing in a room. */
 export const EYE_HEIGHT = 1.6;
+/** Body height in millimetres unless set otherwise, and how far it can be set. */
+export const PERSON_HEIGHT = { usual: 1700, min: 1000, max: 2200 };
+/** Space kept between the eyes and what is above them, in millimetres. */
+const ABOVE_EYES = 100;
+
+/**
+ * Eye height in millimetres of someone of a given body height, who ducks where there is less
+ * headroom.
+ */
+export const eyeHeight = (person: number, headroom: number): number =>
+  Math.min(person * 0.94, headroom - ABOVE_EYES);
 
 /** Where someone standing on a spot looks, in radians. */
 export interface Gaze {
