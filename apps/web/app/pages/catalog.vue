@@ -167,7 +167,7 @@ useHead({ title: "Katalog · zuhause" });
         <aside class="add" aria-labelledby="add-title">
           <h2 id="add-title" class="sec-title">Hinzufügen</h2>
 
-          <section class="block" aria-labelledby="shop-title">
+          <section class="add-block" aria-labelledby="shop-title">
             <h3 id="shop-title" class="sub">Aus dem Shop</h3>
             <CatalogShopImport
               action-label="In den Katalog"
@@ -176,7 +176,12 @@ useHead({ title: "Katalog · zuhause" });
             />
           </section>
 
-          <form class="block" novalidate aria-labelledby="own-title" @submit.prevent="addManual">
+          <form
+            class="add-block"
+            novalidate
+            aria-labelledby="own-title"
+            @submit.prevent="addManual"
+          >
             <h3 id="own-title" class="sub">Eigene Maße</h3>
             <Field label="Name">
               <Input v-model="form.name" placeholder="z. B. Omas Kommode" />
@@ -223,7 +228,7 @@ useHead({ title: "Katalog · zuhause" });
             <Button type="submit" class="ink">In den Katalog</Button>
           </form>
 
-          <section class="block" aria-labelledby="palettes-title">
+          <section class="add-block" aria-labelledby="palettes-title">
             <h3 id="palettes-title" class="sub">Farbpaletten</h3>
             <p class="hint">Eigene Farben für die Möbel im Katalog und in deinen Wohnungen.</p>
             <Button @click="managingPalettes = true">Eigene Paletten</Button>
@@ -395,14 +400,15 @@ h1 {
   padding-top: 1rem;
   border-top: var(--rule-heavy);
 }
-.block {
+/* Not ".block": that is the root of PieceBlock, which these styles would reach as well. */
+.add-block {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   padding-bottom: 1.25rem;
   border-bottom: var(--rule-thin);
 }
-.block:last-child {
+.add-block:last-child {
   border-bottom: 0;
 }
 .hint {
@@ -480,9 +486,9 @@ h1 {
 }
 .thumb,
 .photo {
-  flex: 0 0 4rem;
-  width: 4rem;
-  height: 4rem;
+  flex: 0 0 5rem;
+  width: 5rem;
+  height: 5rem;
   border: var(--rule-thin);
   background: var(--paper);
 }
@@ -524,7 +530,7 @@ h1 {
   flex-direction: column;
   gap: 0.75rem;
   max-width: 32rem;
-  margin: 0 0 1rem 5rem;
+  margin: 0 0 1rem 6rem;
   padding: 1rem;
   border: var(--rule-heavy);
   background: var(--paper);
