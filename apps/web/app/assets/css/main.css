@@ -119,6 +119,15 @@ h1,
   letter-spacing: 0.01em;
 }
 
+/* Only for screen readers. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 /* --- akaza-ui: buttons ---------------------------------------------------- */
 .akaza-button {
   font: inherit;
@@ -363,6 +372,9 @@ h1,
   position: relative;
   min-width: 0;
 }
+.akaza-field .akaza-select {
+  width: 100%;
+}
 .akaza-select-trigger {
   display: flex;
   align-items: center;
@@ -387,8 +399,8 @@ h1,
   color: #77776f;
 }
 .akaza-select-content {
+  /* As wide as its trigger: akaza sets the width, and places the list relative to the window. */
   z-index: 20;
-  min-width: 100%;
   margin-top: -1px;
   background: var(--paper);
   border: var(--rule-thin);

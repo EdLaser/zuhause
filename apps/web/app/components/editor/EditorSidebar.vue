@@ -21,6 +21,7 @@ const {
 // --- add furniture -------------------------------------------------------------------
 const catalog = useCatalog();
 onMounted(() => void (readonly || catalog.load()));
+onBeforeUnmount(catalog.forgetRemoved);
 const catalogNote = ref<string>();
 
 /** Places a piece in the view's centre and, if asked, keeps it in the personal catalog. */
@@ -49,7 +50,7 @@ function addFromCatalog(piece: LibraryPiece & { id?: string }) {
   if (item) place(item, false);
 }
 // The catalog can be read by shop (all IKEA pieces together) or by kind of furniture.
-const { model: groupingModel, groups: catalogGroups } = useCatalogGrouping(catalog.items);
+const { model: groupingModel, groups: catalogGroups } = useCatalogGrouping(catalog.listed);
 /** Short labels: the sidebar is narrow. */
 const groupingOptions = [
   { value: "shop", label: "Shop" },
@@ -60,6 +61,19 @@ function removeFromCatalog(id: string) {
   catalog.remove(id).catch(() => {
     catalogNote.value = "Das Möbel konnte nicht aus dem Katalog entfernt werden.";
   });
+}
+
+function restoreToCatalog() {
+  catalogNote.value = undefined;
+  catalog
+    .restore()
+    .then(async (item) => {
+      await nextTick();
+      addSection.value?.querySelector<HTMLElement>(`[data-id="${item?.id}"]`)?.focus();
+    })
+    .catch(() => {
+      catalogNote.value = "Das Möbel konnte nicht zurückgeholt werden. Versuch es noch einmal.";
+    });
 }
 
 function placeImport(piece: ConfirmedImport) {
@@ -427,10 +441,10 @@ watch(tool, async (t, before) => {
       </p>
       <div class="group">
         <h3 class="sec-title">Aus dem Shop</h3>
-        <CatalogShopImport :disabled="!plan.rooms.length" @confirm="placeImport" />
+        <CatalogShopImport :disabled="!plan.rooms.length" :save="placeImport" />
       </div>
 
-      <div v-if="catalog.items.value.length" class="group">
+      <div v-if="catalog.listed.value.length" class="group">
         <div class="group-head">
           <h3 class="sec-title">
             Dein Katalog <NuxtLink to="/catalog" class="manage">Verwalten</NuxtLink>
@@ -449,15 +463,22 @@ watch(tool, async (t, before) => {
           class="catalog-group"
           :aria-label="group.name"
         >
-          <h4>{{ group.name }} <span class="meta">{{ group.items.length }}</span></h4>
+          <h4>
+            {{ group.name }}
+            <span class="meta">{{
+              group.items.filter((i) => !catalog.isRemoved(i.id)).length
+            }}</span>
+          </h4>
           <EditorFurnitureLibrary
             :label="group.name"
             :pieces="group.items"
             :scale-mm="libraryMm"
             :disabled="!plan.rooms.length"
             removable
+            :removed-id="group.items.find((i) => catalog.isRemoved(i.id))?.id"
             @pick="addFromCatalog"
             @remove="removeFromCatalog"
+            @restore="restoreToCatalog"
           />
         </section>
       </div>
@@ -788,13 +809,6 @@ h2 + .meta {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 @media (max-width: 760px) {
   /* On a phone the answer comes first: name, verdict, actions, then the numbers. */

@@ -59,7 +59,10 @@ const scaleBar = computed(() => {
 </script>
 
 <template>
-  <div class="editor" :class="{ touring: view === 'tour' && !selectedFurniture }">
+  <div
+    class="editor"
+    :class="{ touring: view === 'tour' && !selectedFurniture, drawing: tool === 'room' }"
+  >
     <EditorToolbar class="bar" />
     <nav v-if="plan.rooms.length" class="room-switch" aria-label="Räume">
       <button
@@ -314,12 +317,20 @@ const scaleBar = computed(() => {
     padding: 0 0.6rem;
     font-size: 0.875rem;
   }
-  /* On the tour the rooms fill the screen; the panel comes up for a chosen piece. */
-  .touring {
+  /* On the tour the rooms fill the screen; the panel comes up for a chosen piece. Drawing needs
+     the space just as much. */
+  .touring,
+  .drawing {
     grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas: "bar" "rooms" "stage";
   }
-  .touring .side {
+  .touring .side,
+  .drawing .side {
+    display: none;
+  }
+  /* While drawing, the bottom row holds the buttons for it. */
+  .drawing .scale,
+  .drawing .measurements {
     display: none;
   }
   .scale,

@@ -22,6 +22,12 @@ typography:
     fontWeight: 400
     lineHeight: 1.15
     letterSpacing: "0.01em"
+  display-phone:
+    fontFamily: "Baumans, Comfortaa, system-ui, sans-serif"
+    fontSize: "2.25rem"
+    fontWeight: 400
+    lineHeight: 1.15
+    letterSpacing: "0.01em"
   headline:
     fontFamily: "Baumans, Comfortaa, system-ui, sans-serif"
     fontSize: "1.875rem"
@@ -34,6 +40,11 @@ typography:
     fontWeight: 400
     lineHeight: 1.15
     letterSpacing: "0.01em"
+  lead:
+    fontFamily: "Comfortaa, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 400
+    lineHeight: 1.4
   body:
     fontFamily: "Comfortaa, system-ui, sans-serif"
     fontSize: "1rem"
@@ -211,7 +222,7 @@ The editor is a full-height grid: a 64px toolbar on a 3px ink rule, the canvas f
 - **Inspector order:** selected piece or room, then the furniture table scoped to the focused room, then the rooms list, then the add-furniture form. The Möbel tool raises the add form to the top.
 - **Spacing rhythm:** 4px inside field stacks, 8px between grouped controls, 12px between items in a section, 24px horizontal section padding (20px top, 24px bottom). Sections are divided by 1px ink rules.
 - **Canvas overlays:** scale bar bottom-left, zoom group bottom-right, drawing hint top-left, all 24px from the edges. Fitting the plan keeps them clear (insets 56 top, 32 sides, 76 bottom).
-- **Breakpoint 760px:** the layout stacks as toolbar, room switcher, canvas, then the inspector at 42% of the height. On the phone the inspector leads with name (and a room's size), verdict and actions, its actions and wall lengths have 44px targets, the block drawing is hidden, the zoom group moves top-right and the fit insets shrink to 52 top, 12 sides, 36 bottom.
+- **Breakpoint 760px:** the layout stacks as toolbar, room switcher, canvas, then the inspector at 42% of the height. On the phone the inspector leads with name (and a room's size), verdict and actions, its actions and wall lengths have 44px targets, the block drawing is hidden, the zoom group moves top-right and the fit insets shrink to 78 top (the top wall's grip stays free), 12 sides, 36 bottom.
 
 ## Elevation & Depth
 
@@ -257,9 +268,10 @@ The toolbar's ToggleGroup: Auswählen, Raum zeichnen, Tür/Fenster, Möbel. Full
 
 - **Input:** paper, 1px ink border, square, 40px high, 7px × 10px padding. Placeholder #77776f.
 - **Number field:** a stepper of three ruled cells (− value +), with steppers 28px wide and the value centred.
+- **Centimetre field:** in the catalog's forms, a plain input without steppers that keeps a length to the millimetre as typed, with comma or point, and writes it with a comma. The up and down keys change it by 1 cm.
 - **Invalid:** a 2px border plus faint 45° ink hatching, never a red border.
 - **Checkbox:** a 20px square with a 1px ink frame; checked fills an inset ink square (3px paper gap), state by form, not colour.
-- **Select:** the trigger looks like an input; the open list is paper with a 1px ink frame, options divided by Hairline rules, the highlighted option on Render White, the chosen one in 600 weight.
+- **Select:** the trigger looks like an input; the open list is as wide as its trigger, paper with a 1px ink frame, options divided by Hairline rules, the highlighted option on Render White, the chosen one in 600 weight.
 
 ### Verdict Block (signature)
 
@@ -282,7 +294,9 @@ A ruled cell with a swatch, the hex code and "Ändern"; it unfolds the person's 
 
 ### Room Plane (on the plan)
 
-A flat fill from the plane sequence (Dessau Yellow, Bauhaus Blue, Plan Red, Concrete Grey, Paper), assigned in drawing order. A room keeps its colour when an earlier one is removed; the next new room takes the colour used least. Inner walls are 1.5px ink lines (3.5px when selected) and the apartment's outer walls 6px, all drawn above the furniture. The room's name and area are placed at the first spot clear of furniture and wall labels, or left out. The selected room shows its wall lengths just inside each wall, or in front of it where furniture leaves no space; without space there either, the length is left out. Each of its walls has a 10px paper grip with an ink frame, in the middle of its longest stretch without a door or window, and can be dragged; the wall whose length is being typed in the inspector carries a yellow line, and an ink two-headed arrow lies across the wall that will move. Where the room is no rectangle the grips grow to 18px and carry the numbers the inspector uses ("Wand 1"). When a dragged wall can go no further, the inspector says why, as it does for typed lengths. After a room is removed the inspector opens with what stays in the plan and "Raum zurückholen".
+A flat fill from the plane sequence (Dessau Yellow, Bauhaus Blue, Plan Red, Concrete Grey, Paper), assigned in drawing order. A room keeps its colour when an earlier one is removed; the next new room takes the colour used least. Inner walls are 1.5px ink lines (3.5px when selected) and the apartment's outer walls 6px, all drawn above the furniture. The room's name and area are placed at the first spot clear of furniture and wall labels, or left out. The selected room shows its wall lengths just inside each wall, or in front of it where furniture leaves no space; without space there either, the length is left out. Each of its walls has a 10px paper grip with an ink frame, in the middle of its longest stretch without a door or window, and can be dragged; a mouse can take the wall anywhere, a finger only at the grip, so moving the plan never moves a wall; the wall whose length is being typed in the inspector carries a yellow line, and an ink two-headed arrow lies across the wall that will move. Where the room is no rectangle the grips grow to 18px and carry the numbers the inspector uses ("Wand 1"). When a dragged wall can go no further, the inspector says why, as it does for typed lengths. After a room is removed the inspector opens with what stays in the plan and "Raum zurückholen".
+
+While drawing, "Ecke zurück | Abbrechen | Raum schließen" form one ruled strip below the hint, on phones along the bottom of the plan, which fills the screen meanwhile; closing is the primary action. A finger closes the room within 24px of the first corner, a mouse within 12px. On touch screens hints name no keys.
 
 ### Doors and Windows (on the plan)
 
@@ -335,7 +349,7 @@ The confirmation step of a shop import, framed by a 3px ink rule. It shows:
 - the shop's product photo in a ruled square, or "Kein Bild";
 - the name, the shop as a link, and "Ist das das richtige Möbel?";
 - a hatched notice when values are missing or their order was assumed;
-- editable fields for name, the three dimensions and the category.
+- editable fields for name, the three dimensions and the category, the same as in the catalog's other forms, with a small drawing that says which side is the width and which the depth.
 
 Missing dimensions show the invalid hatch until filled. "Ins Zimmer stellen" (ink) and "Anderer Link" share one ruled strip. The photo loads with `referrerpolicy="no-referrer"`.
 
@@ -347,7 +361,7 @@ The personal catalog sits above the standard sizes. A small two-cell switch, "Na
 
 The overview pages (Wohnungen, Katalog) share a 64px paper bar on a 3px ink rule. It holds the black brand block and the two places as full-height cells ruled by 1px ink lines. The current place is underlined 3px in ink, not filled yellow, because yellow marks tools and actions, not location.
 
-The signed-in person's name is a cell at the right end and leads to the account page. Signed out, only the brand block remains.
+The signed-in person's name is a cell at the right end and leads to the account page. Signed out, only the brand block remains. Below 380px the cells get narrower and their text 0.8125rem, so the name stays readable.
 
 ### Dialog
 
@@ -375,19 +389,21 @@ When two people changed the same thing, a card like the empty-plan start card as
 
 ### Catalog Page
 
-Two columns on desktop, stacked below 900px:
+Two columns, stacked below 1100px. The list comes first for the eye, the keyboard and on phones, where "Möbel hinzufügen" jumps to the form below it.
 
-- **Left, sticky:** "Hinzufügen", with the shop import (its preview confirms with "In den Katalog") and an own-measurements form whose category follows the name until chosen by hand.
-- **Right:** the catalog, with a count, the Shop/Kategorie switch, a search field and grouped rows.
+- **Left:** the catalog, with a count ("3 von 13" while searching), a search field, the order (newest, narrowest, widest, name), the Shop/Kategorie switch and grouped rows. The search takes words in any order, and dimensions.
+- **Right, sticky:** "Hinzufügen", with a two-cell switch between the shop import and own measurements, so only one form shows at a time. "Daten holen" or "In den Katalog" is the page's one yellow action. The import preview confirms in ink. The category follows the name until chosen by hand.
 
 Each row has:
 
-- the piece's block in a 64px ruled square, at the page's shared scale;
-- the shop photo, when there is one;
-- name, W × D × H, and category · source · date in Soft Ink;
-- a ruled "Bearbeiten | Entfernen" pair.
+- the piece's block in an 80px ruled square, at the page's shared scale;
+- the shop photo, when there is one and it loads (not on phones);
+- name, W × D × H, and in Soft Ink what the group heading does not already say: the category or the source, with a link to the shop;
+- a ruled "Bearbeiten" button, on phones across the full width below.
 
-Editing opens an inline form framed by a 3px ink rule. Removing asks once in place ("Ja, entfernen" in ink, "Behalten").
+Editing opens an inline form framed by a 3px ink rule, with "Entfernen" set apart at its right end. Several can be open at once; Escape asks before it throws changes away. A removed piece leaves "Rückgängig" in its place, in the editor's catalog too, until the page is left. What was saved or failed is said where it happened: at the form, in the row, never at the top of the page.
+
+On phones every control is at least 44px high.
 
 ### Plan Thumbnails
 

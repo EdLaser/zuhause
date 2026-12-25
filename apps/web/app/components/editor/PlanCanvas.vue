@@ -36,14 +36,19 @@ const WALL_SNAP = 10;
 /** How far the pointer has to move before a click on a wall or opening becomes a drag. */
 const DRAG_THRESHOLD_PX = 4;
 const CLOSE_DISTANCE_PX = 12;
+/** A fingertip hides the corner it aims for. */
+const CLOSE_DISTANCE_TOUCH_PX = 24;
 
 const svg = ref<SVGSVGElement>();
 const cursor = ref<Point>();
 const draft = ref<Point[]>([]);
 const dragging = ref<string>();
+const touch = useTouch();
 
 // --- sizing -------------------------------------------------------------------------
 let observer: ResizeObserver | undefined;
+/** On phones the panel comes back over part of the plan once a room is drawn: show the room again. */
+let drawnRoom: string | undefined;
 onMounted(() => {
   observer = new ResizeObserver(([entry]) => {
     if (entry)
@@ -51,6 +56,8 @@ onMounted(() => {
         width: entry.contentRect.width,
         height: entry.contentRect.height,
       };
+    if (drawnRoom) editor.fitRoom(drawnRoom);
+    drawnRoom = undefined;
   });
   observer.observe(svg.value!);
   const rect = svg.value!.getBoundingClientRect();
@@ -330,6 +337,9 @@ function onPointerDown(e: PointerEvent) {
   }
   if (tool.value === "opening") return onTap(e, addOpeningAt);
   if (kind === "wall" && editor.selectedRoom.value) {
+    // A finger moving the plan easily starts on a wall: only the grip moves the wall then.
+    if (e.pointerType === "touch" && !(e.target as Element).closest("[data-grip]"))
+      return startPan(e);
     drag = {
       kind: "wall",
       room: editor.selectedRoom.value,
@@ -439,18 +449,45 @@ function addDraftPoint(e: PointerEvent) {
     const a = screen(first);
     const b = screen(p);
     if (Math.hypot(a.x - b.x, a.y - b.y) <= CLOSE_DISTANCE_PX) return finishRoom();
+    // Where the finger was counts too: snapping to 45° may have moved the corner away.
+    const at = screenPoint(e);
+    if (e.pointerType === "touch" && Math.hypot(a.x - at.x, a.y - at.y) <= CLOSE_DISTANCE_TOUCH_PX)
+      return finishRoom();
   }
   const last = draft.value.at(-1);
   if (last && last.x === p.x && last.y === p.y) return;
   draft.value = [...draft.value, { x: Math.round(p.x), y: Math.round(p.y) }];
 }
 
+const closable = computed(() => draft.value.length >= 3 && area(draft.value) > 0);
 function finishRoom() {
-  if (draft.value.length >= 3 && area(draft.value) > 0) editor.createRoom(draft.value);
+  if (closable.value) {
+    const room = editor.createRoom(draft.value);
+    if (window.matchMedia("(max-width: 760px)").matches) drawnRoom = room.id;
+  }
   draft.value = [];
 }
 
+const removeCorner = () => (draft.value = draft.value.slice(0, -1));
+
 watch(tool, (t) => t !== "room" && (draft.value = []));
+
+const drawHint = computed(() => {
+  const step = Math.min(draft.value.length, 3);
+  if (touch.value)
+    return [
+      "Tipp die erste Ecke des Raums an.",
+      "Tipp die nächste Ecke an.",
+      "Tipp die nächste Ecke an.",
+      "Tipp die nächste Ecke an. Ist es die letzte, wähl „Raum schließen“.",
+    ][step];
+  return [
+    "Klick die erste Ecke des Raums.",
+    "Klick die nächste Ecke.",
+    "Klick die nächste Ecke.",
+    "Klick die erste Ecke oder drück Enter, um den Raum zu schließen.",
+  ][step];
+});
 
 // --- floor plan scan ----------------------------------------------------------------------
 /** The scan in plan coordinates, for the <image> under the rooms. */
@@ -548,7 +585,7 @@ function onKeyDown(e: KeyboardEvent) {
     if (e.key === "Enter") return finishRoom();
     if (e.key === "Escape")
       return draft.value.length ? (draft.value = []) : (tool.value = "select");
-    if (e.key === "Backspace") return (draft.value = draft.value.slice(0, -1));
+    if (e.key === "Backspace") return removeCorner();
     return;
   }
   if (tool.value === "measure" && measure.value.length && e.key === "Escape")
@@ -1103,24 +1140,26 @@ const isSelectedRoom = (id: string) =>
       >
         <path :d="wall.path" class="reach" />
         <path v-if="editor.markedWall.value === wall.index" :d="wall.path" class="marked" />
-        <circle :cx="wall.grip.x" :cy="wall.grip.y" r="16" class="reach" />
-        <!-- The wall that moves when the marked one gets a new length. -->
-        <path
-          v-if="wall.arrow !== undefined"
-          d="M-26 0H26M-19 -7L-26 0L-19 7M19 -7L26 0L19 7"
-          :transform="`translate(${wall.grip.x} ${wall.grip.y}) rotate(${wall.arrow})`"
-          class="arrow"
-        />
-        <rect
-          :x="wall.grip.x - wall.size / 2"
-          :y="wall.grip.y - wall.size / 2"
-          :width="wall.size"
-          :height="wall.size"
-          class="grip"
-        />
-        <text v-if="wall.number" :x="wall.grip.x" :y="wall.grip.y" class="number">
-          {{ wall.number }}
-        </text>
+        <g data-grip>
+          <circle :cx="wall.grip.x" :cy="wall.grip.y" :r="touch ? 22 : 16" class="reach" />
+          <!-- The wall that moves when the marked one gets a new length. -->
+          <path
+            v-if="wall.arrow !== undefined"
+            d="M-26 0H26M-19 -7L-26 0L-19 7M19 -7L26 0L19 7"
+            :transform="`translate(${wall.grip.x} ${wall.grip.y}) rotate(${wall.arrow})`"
+            class="arrow"
+          />
+          <rect
+            :x="wall.grip.x - wall.size / 2"
+            :y="wall.grip.y - wall.size / 2"
+            :width="wall.size"
+            :height="wall.size"
+            class="grip"
+          />
+          <text v-if="wall.number" :x="wall.grip.x" :y="wall.grip.y" class="number">
+            {{ wall.number }}
+          </text>
+        </g>
       </g>
     </g>
     <g
@@ -1203,16 +1242,19 @@ const isSelectedRoom = (id: string) =>
       </text>
     </g>
   </svg>
-  <p v-if="tool === 'room'" class="hint" role="status">
-    {{
-      draft.length === 0
-        ? "Klick die erste Ecke des Raums."
-        : draft.length < 3
-          ? "Klick die nächste Ecke."
-          : "Klick die erste Ecke oder drück Enter, um den Raum zu schließen."
-    }}
-    <span>Esc bricht ab · Alt ohne Raster</span>
-  </p>
+  <div v-if="tool === 'room'" class="drawing">
+    <p class="hint" role="status">
+      {{ drawHint }}
+      <span v-if="!touch">Esc bricht ab · Alt ohne Raster</span>
+    </p>
+    <div class="draw-actions">
+      <Button :disabled="!draft.length" @click="removeCorner">Ecke zurück</Button>
+      <Button @click="tool = 'select'">Abbrechen</Button>
+      <Button :class="{ primary: closable }" :disabled="!closable" @click="finishRoom"
+        >Raum schließen</Button
+      >
+    </div>
+  </div>
   <p
     v-else-if="tool === 'opening'"
     class="hint"
@@ -1220,11 +1262,11 @@ const isSelectedRoom = (id: string) =>
     role="status"
   >
     {{ openingNote ?? "Wähl eine Größe und klick auf die Wand, in die sie gehört." }}
-    <span>Esc beendet</span>
+    <span v-if="!touch">Esc beendet</span>
   </p>
   <p v-else-if="scanHint" class="hint" role="status">
     {{ scanHint.text }}
-    <span v-if="scanHint.aside">{{ scanHint.aside }}</span>
+    <span v-if="scanHint.aside && !touch">{{ scanHint.aside }}</span>
   </p>
   <p v-else-if="missingNote" class="hint" role="status">{{ missingNote }}</p>
 </template>
@@ -1242,6 +1284,32 @@ const isSelectedRoom = (id: string) =>
   font-size: 0.9375rem;
   pointer-events: none;
 }
+.drawing {
+  position: absolute;
+  top: 1rem;
+  left: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: min(38rem, calc(100% - 3rem));
+  /* Between the two the plan can still be clicked. */
+  pointer-events: none;
+}
+.drawing .hint {
+  position: static;
+  max-width: none;
+}
+.draw-actions {
+  display: flex;
+  pointer-events: auto;
+}
+.draw-actions :deep(.akaza-button + .akaza-button) {
+  margin-left: -1px;
+}
+.draw-actions :deep(.akaza-button:focus-visible) {
+  position: relative;
+}
 .hint span {
   margin-left: 0.75rem;
   color: var(--ink-soft);
@@ -1253,6 +1321,26 @@ const isSelectedRoom = (id: string) =>
     left: 0.75rem;
     max-width: calc(100% - 1.5rem);
     font-size: 0.8125rem;
+  }
+  .drawing {
+    display: contents;
+  }
+  .drawing .hint {
+    position: absolute;
+    max-width: calc(100% - 1.5rem);
+  }
+  /* Along the bottom, within reach of the thumb. */
+  .draw-actions {
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    left: 0.75rem;
+  }
+  .draw-actions :deep(.akaza-button) {
+    flex: 1 1 auto;
+    min-height: 2.75rem;
+    padding: 0 0.4rem;
+    font-size: 0.875rem;
   }
   /* The sizes right below say what to do; the hint would only cover walls to tap on. */
   .hint.wide-only {
