@@ -64,17 +64,16 @@ useHead({
         />
         <Button v-if="user" class="primary" :loading="joining" @click="join">Mitplanen</Button>
         <template v-else>
-          <p>Dafür brauchst du ein Konto.</p>
-          <div class="strip">
-            <Button
-              class="primary"
-              @click="navigateTo({ path: '/login', query: { new: '', next: route.path } })"
-              >Konto anlegen</Button
-            >
-            <Button @click="navigateTo({ path: '/login', query: { next: route.path } })"
-              >Anmelden</Button
-            >
-          </div>
+          <p>
+            Dafür brauchst du ein Konto. Konten gibt es auf Einladung: Frag
+            {{ project.owner ?? "die Person, die dir den Link geschickt hat" }} danach und öffne
+            diesen Link dann noch einmal.
+          </p>
+          <Button
+            class="primary"
+            @click="navigateTo({ path: '/login', query: { next: route.path } })"
+            >Anmelden</Button
+          >
         </template>
       </template>
       <p v-else-if="!error">Lädt …</p>
@@ -103,9 +102,6 @@ h1 {
   display: block;
   max-width: 100%;
   margin-bottom: 2rem;
-}
-.strip {
-  display: flex;
 }
 .error {
   padding: 0.5rem 0.6rem;

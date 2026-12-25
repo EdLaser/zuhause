@@ -5,13 +5,14 @@ import type { Auth } from "../auth/auth.ts";
 import { memoryCatalogRepository } from "../catalog/repository.ts";
 import { memoryImageRepository } from "../images/repository.ts";
 import { memoryBlobStore } from "../images/store.ts";
+import { memoryInvitationRepository } from "../invitations/repository.ts";
 import { memoryProjectRepository } from "../projects/repository.ts";
 
 const auth: Auth = {
   handler: async () => new Response(null, { status: 404 }),
   async getUser(headers) {
     const id = headers.get("x-user");
-    return id ? { id, name: id, email: `${id}@example.com` } : undefined;
+    return id ? { id, name: id, email: `${id}@example.com`, role: "user" } : undefined;
   },
 };
 
@@ -39,6 +40,7 @@ beforeEach(async () => {
   app = createApp({
     auth,
     webUrl: "http://localhost:3001",
+    invitations: memoryInvitationRepository(),
     projects: memoryProjectRepository(),
     catalog: memoryCatalogRepository(),
     images: memoryImageRepository(memoryBlobStore()),

@@ -2,6 +2,8 @@
 import { MIN_PASSWORD_LENGTH } from "@zuhause/core";
 
 const api = useApi();
+const { available, updating, update } = useAppUpdate();
+const { version } = useRuntimeConfig().public;
 const { user, signOut, deleteAccount } = useSession();
 
 async function leave() {
@@ -72,7 +74,23 @@ useHead({ title: "Konto · zuhause" });
     <main class="page">
       <h1>Dein Konto</h1>
       <p v-if="user" class="lead">{{ user.name }}, {{ user.email }}</p>
-      <Button @click="leave">Abmelden</Button>
+      <div class="strip">
+        <Button v-if="user?.role === 'admin'" class="ink" @click="navigateTo('/people')"
+          >Personen einladen</Button
+        >
+        <Button @click="leave">Abmelden</Button>
+      </div>
+
+      <InstallApp class="install" />
+
+      <section class="version" aria-labelledby="version-title">
+        <h2 id="version-title">Version</h2>
+        <template v-if="available">
+          <p>Eine neue Version ist bereit. Du hast {{ version }}.</p>
+          <Button class="ink" :loading="updating" @click="update">Aktualisieren</Button>
+        </template>
+        <p v-else>zuhause {{ version }}. Neue Versionen werden dir hier angeboten.</p>
+      </section>
 
       <form novalidate aria-labelledby="password-title" @submit.prevent="changePassword">
         <h2 id="password-title">Passwort ändern</h2>
@@ -126,7 +144,8 @@ h1 {
   color: var(--ink-soft);
   overflow-wrap: anywhere;
 }
-form {
+form,
+.version {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -137,6 +156,9 @@ form {
 }
 form > :deep(.akaza-field) {
   width: 100%;
+}
+.install {
+  margin-top: 2.5rem;
 }
 h2 {
   font-size: 1.25rem;

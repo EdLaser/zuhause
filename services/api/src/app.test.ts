@@ -6,6 +6,7 @@ import { memoryCatalogRepository } from "./catalog/repository.ts";
 import { memoryImageRepository } from "./images/repository.ts";
 import { memoryBlobStore } from "./images/store.ts";
 import { PageFetchError } from "./imports/fetch-page.ts";
+import { memoryInvitationRepository } from "./invitations/repository.ts";
 import { memoryProjectRepository } from "./projects/repository.ts";
 
 const SHOP_PAGE = `<html><head><title>Sofa Lund</title></head><body><p>Maße (B x T x H): 228 x 95 x 84 cm</p></body></html>`;
@@ -15,7 +16,7 @@ const auth: Auth = {
   handler: async () => new Response(null, { status: 404 }),
   async getUser(headers) {
     const id = headers.get("x-user");
-    return id ? { id, name: id, email: `${id}@example.com` } : undefined;
+    return id ? { id, name: id, email: `${id}@example.com`, role: "user" } : undefined;
   },
 };
 
@@ -29,6 +30,7 @@ const setupWithStore = () => {
   const api = createApp({
     auth,
     webUrl: "http://localhost:3001",
+    invitations: memoryInvitationRepository(),
     projects,
     catalog: memoryCatalogRepository(),
     images: memoryImageRepository(blobs),

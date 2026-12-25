@@ -65,7 +65,8 @@ bucket stays private. Deleting a project deletes its images from the store.
 
 ## Accounts
 
-People register with name, e-mail address and password. [Better Auth](https://better-auth.com)
+Accounts exist only by invitation: people register with name, e-mail address and password through a
+link that works once, for seven days (`invitations`). The API refuses any registration without one. [Better Auth](https://better-auth.com)
 serves `/api/auth/*` (`services/api/src/auth/auth.ts`) and keeps `users`, `sessions`,
 `accounts` (password hashes) and `verifications` in Postgres.
 
@@ -77,11 +78,15 @@ serves `/api/auth/*` (`services/api/src/auth/auth.ts`) and keeps `users`, `sessi
   `X-Forwarded-For`. Run the API behind a proxy that sets this header itself; without it all
   visitors share one limit.
 - No e-mail is sent yet, so addresses are not verified and a forgotten password cannot be reset.
+- **Admins** (`users.role`) create and withdraw invitations on `/people` and see who has an account
+  (`/api/admin/*`, `requireAdmin`). They cannot open other people's projects. The role comes from
+  the invitation, never from what someone sends when registering.
+- **The first admin:** while there is none, the API prints a link for one to its log at every start.
+  `bun run invite --admin` in `services/api` prints one at any time.
 - Everything under `/api/projects`, `/api/catalog` and `/api/imports` needs a session
   (`requireUser`). The repositories take the person asking and find nothing they may not see, so
   other people's projects answer 404.
-- Projects and catalog pieces from before there were accounts have no owner. The first person to
-  register gets them (`adopt.ts`): register yourself before opening an instance to others.
+- Projects and catalog pieces from before there were accounts have no owner. The first person to register gets them (`adopt.ts`).
 - Deleting an account deletes its projects, images and catalog.
 
 ## Sharing
@@ -220,6 +225,35 @@ view is first opened (`/projects/<id>?view=3d` opens it directly).
   are phrased by `apps/web/app/utils/verdict.ts`.
 - Editor deep links: `/projects/<id>?piece=<id>` or `?room=<id>` select on load,
   `?view=3d` opens the 3D view.
+
+## Installable app (PWA)
+
+`@vite-pwa/nuxt` (options in `apps/web/nuxt.config.ts`) adds the manifest and a service worker.
+Both only work over https (or on localhost), and the worker only exists in production builds:
+`bun run build` and `bun run preview` in `apps/web`, or `CI=1` for the e2e specs.
+
+- **Offline reading:** the app itself is stored on installation. API answers to `GET` requests are
+  asked from the network first; without one, or after 6 s, the last answer is used. PDF import is
+  left out, as it needs the server anyway.
+- **Offline changes** to an opened project stay on the device (`utils/offline.ts`) with the
+  revision they are based on, also when the app is closed. Once there is a connection, they are
+  saved, and merged if someone else changed the project meanwhile. Everything else (new projects,
+  catalog, sharing) needs a connection.
+- **Signing out** removes stored answers and unsaved changes from the device.
+- **Updates:** a new version is downloaded in the background and waits. `AppUpdate.vue` offers it;
+  put off, it stays available on the account page. The app looks for one when it starts, when it
+  comes back to the front, and every hour.
+- **Installing:** `InstallApp.vue` offers the browser's own prompt where there is one, and the
+  steps by hand on iPhone and iPad. Installed apps on iOS keep their own cookies, so people sign in
+  once more there.
+- **Icons** in `public/` are drawn from `icon.svg`; the maskable one has more margin.
+
+## Hosting
+
+`compose.production.yaml` runs the web app, the API and Postgres from two Dockerfiles
+(`apps/web/Dockerfile`, `services/api/Dockerfile`), built with the repository root as context. Only
+the web app is public; it forwards `/api/**`. See [hosting](hosting.md) for Dokploy and every
+environment variable.
 
 ## Web app
 

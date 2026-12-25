@@ -67,6 +67,7 @@ All four of these are core, and together they define the product:
 - Terminology: a **project** is one home being planned; a **plan** holds its
   **rooms** and **furniture** (**pieces**).
 - Accounts: a project belongs to one person, who shares it by link, to view or to plan together.
+- Accounts are by invitation only; an admin sends the links.
 - Undecided: how shop data is extracted, and how floor
   plan scans are recognised.
 

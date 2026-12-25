@@ -1,0 +1,55 @@
+# zuhause on a server, built from this repository. Made for Dokploy; see docs/hosting.md.
+#
+# The service names are long on purpose: Dokploy puts the web app on a network shared with other
+# projects, where a plain "api" or "db" could be someone else's.
+services:
+  zuhause-web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        API_URL: http://zuhause-api:3000
+    # Only reachable through the proxy (Traefik), which gets its domain in Dokploy.
+    expose: ["3000"]
+    depends_on:
+      zuhause-api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  zuhause-api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    environment:
+      DATABASE_URL: postgres://zuhause:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@zuhause-db:5432/zuhause
+      WEB_URL: ${WEB_URL:?Set WEB_URL, for example https://zuhause.example}
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+    volumes:
+      - images:/data/images
+    depends_on:
+      zuhause-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  zuhause-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: zuhause
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: zuhause
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zuhause"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  images:

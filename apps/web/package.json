@@ -25,6 +25,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@types/three": "^0.187.0",
+    "@vite-pwa/nuxt": "^2.0.5",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.4.4"
   }

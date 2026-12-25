@@ -206,6 +206,35 @@ export type Sharing = z.infer<typeof Sharing>;
 export const UpdateShareLink = z.object({ role: ShareRole, active: z.boolean() });
 export type UpdateShareLink = z.infer<typeof UpdateShareLink>;
 
+/** Admins invite people; everything else is the same for everyone. */
+export const AccountRole = z.enum(["admin", "user"]);
+export type AccountRole = z.infer<typeof AccountRole>;
+
+/** An open invitation to create an account, as admins see it. Works once. */
+export const Invitation = z.object({
+  id: Id,
+  /** Secret part of the link. */
+  token: z.string(),
+  /** Whom it is for, so admins can tell their invitations apart. */
+  note: z.string(),
+  createdAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+});
+export type Invitation = z.infer<typeof Invitation>;
+
+export const CreateInvitation = z.object({ note: z.string().trim().min(1).max(100) });
+export type CreateInvitation = z.infer<typeof CreateInvitation>;
+
+/** Someone with an account, as admins see them. */
+export const Person = z.object({
+  id: Id,
+  name: z.string(),
+  email: z.string(),
+  role: AccountRole,
+  createdAt: z.iso.datetime(),
+});
+export type Person = z.infer<typeof Person>;
+
 export const emptyPlan = (): Plan => ({ rooms: [], furniture: [] });
 
 /** Coarse kinds of furniture, for grouping the catalog. */

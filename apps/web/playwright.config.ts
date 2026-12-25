@@ -17,6 +17,8 @@ export default defineConfig({
     baseURL: "http://localhost:3001",
     trace: "retain-on-failure",
     locale: "de-DE",
+    // Only pwa.spec.ts is about the service worker; elsewhere it would answer for the server.
+    serviceWorkers: "block",
   },
   projects: [
     {

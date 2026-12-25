@@ -4,6 +4,7 @@ import type { Tool } from "~/composables/usePlanEditor";
 const editor = useEditor();
 const { tool, saveState, canUndo, canRedo, name, project, readonly } = editor;
 const sharing = ref(false);
+const online = useOnline();
 
 // Phones get shorter tool labels so the tools and Rückgängig fit one row.
 const narrow = ref(false);
@@ -27,13 +28,17 @@ const toolModel = computed({
   set: (value) => (tool.value = (Array.isArray(value) ? value[0] : value) as Tool),
 });
 
+const errorLabel = computed(() => {
+  if (narrow.value) return online.value ? "Nicht gespeichert" : "Offline";
+  return online.value ? "Speichern fehlgeschlagen" : "Offline, wird später gespeichert";
+});
 const saveLabel = computed(
   () =>
     ({
       saved: "Gespeichert",
       saving: "Speichert …",
       unsaved: "Ungespeichert",
-      error: "Speichern fehlgeschlagen",
+      error: errorLabel.value,
       conflict: "Nicht gespeichert",
     })[saveState.value],
 );

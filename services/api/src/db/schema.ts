@@ -1,4 +1,5 @@
 import type {
+  AccountRole,
   Dimensions,
   FurnitureCategory,
   FurnitureSource,
@@ -29,6 +30,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  role: text("role").$type<AccountRole>().notNull().default("user"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -81,6 +83,18 @@ export const verifications = pgTable("verifications", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
+});
+
+/** Accounts are only created with one of these. Used up ones stay, to show who came by which. */
+export const invitations = pgTable("invitations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  token: text("token").notNull().unique(),
+  note: text("note").notNull(),
+  /** Role the new account gets. */
+  role: text("role").$type<AccountRole>().notNull().default("user"),
+  createdAt: createdAt(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
 });
 
 // --- projects -----------------------------------------------------------------------------------
