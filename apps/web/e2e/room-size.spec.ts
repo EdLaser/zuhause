@@ -116,3 +116,45 @@ test("change single walls of a room that is no rectangle", async ({ page, projec
   const saved = await savedProject(page, project.id);
   expect(saved.plan.rooms[0]!.outline.map((p) => p.y)).toEqual([0, 0, 2300, 2300, 3000, 3000]);
 });
+
+test("type a room's lengths by keyboard", async ({ page, project }) => {
+  await page.request.patch(`${API}/projects/${project.id}`, { data: { plan } });
+  await page.goto(`/projects/${project.id}?room=living`);
+  await expect(size(page, "Breite")).toHaveValue("500");
+  await expect(page.getByRole("button", { name: "Breite vergrößern" })).toBeVisible();
+
+  // Half centimetres are fine, although − and + go in whole ones.
+  await size(page, "Breite").fill("523.5");
+  await size(page, "Breite").press("Enter");
+  await expect(size(page, "Breite")).toBeFocused();
+  await expect(size(page, "Breite")).not.toHaveAttribute("aria-invalid");
+  expect((await savedProject(page, project.id)).plan.rooms[0]!.outline[1]!.x).toBe(5235);
+  await page.keyboard.press("Tab");
+  await expect(size(page, "Tiefe")).toBeFocused();
+
+  // Refused or left empty, the field shows the real length and keeps the focus.
+  await size(page, "Breite").fill("60");
+  await size(page, "Breite").press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Eine Tür oder ein Fenster");
+  await expect(size(page, "Breite")).toHaveValue("523.5");
+  await expect(size(page, "Breite")).toBeFocused();
+  await size(page, "Breite").fill("");
+  await size(page, "Breite").press("Enter");
+  await expect(size(page, "Breite")).toHaveValue("523.5");
+});
+
+test("rename a room", async ({ page, project }) => {
+  await page.request.patch(`${API}/projects/${project.id}`, { data: { plan } });
+  await page.goto(`/projects/${project.id}?room=living`);
+  const name = page.getByRole("textbox", { name: "Name", exact: true }).first();
+  await name.fill("   ");
+  await name.press("Enter");
+  await expect(name).toHaveValue("Wohnzimmer");
+
+  // Longer than a plan can hold: the name is cut instead of the plan no longer saving.
+  await name.fill("");
+  await name.pressSequentially("a".repeat(105));
+  await name.press("Enter");
+  await expect(page.getByRole("heading", { name: "a".repeat(100), exact: true })).toBeVisible();
+  expect((await savedProject(page, project.id)).plan.rooms[0]!.name).toBe("a".repeat(100));
+});

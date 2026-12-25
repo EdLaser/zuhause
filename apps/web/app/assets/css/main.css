@@ -238,6 +238,18 @@ h1,
   border-left: 0;
   border-right: 0;
   padding-inline: 0;
+  /* No arrows of the browser's own next to − and +; they also push the number off centre. */
+  appearance: textfield;
+}
+.akaza-number-field-input::-webkit-inner-spin-button,
+.akaza-number-field-input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+/* The ring of the focused part lies over its neighbours. */
+.akaza-number-field > :focus-visible {
+  position: relative;
+  z-index: 1;
 }
 .akaza-number-field-decrement,
 .akaza-number-field-increment {
@@ -322,6 +334,9 @@ h1,
   background: var(--ground);
 }
 /* Checked: a solid ink square inside the frame, state by form rather than colour. */
+.akaza-checkbox-indicator {
+  display: none;
+}
 .akaza-checkbox[aria-checked="true"] {
   background: var(--paper);
   box-shadow:
