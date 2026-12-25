@@ -15,6 +15,7 @@ import {
   type Point,
   type Project,
   type Room,
+  type StyleId,
   type Underlay,
 } from "@zuhause/core";
 import type { InjectionKey } from "vue";
@@ -28,13 +29,13 @@ export type SaveState = "saved" | "saving" | "unsaved" | "error";
 const AUTOSAVE_DELAY_MS = 600;
 const newId = () => crypto.randomUUID();
 /**
- * Screen space kept clear when fitting. Desktop: hint top-left, scale bar and zoom along the
- * bottom. Phone (narrow stage): zoom sits top-right and only the scale bar stays at the bottom.
+ * Screen space kept clear when fitting. Desktop: hint and 2D/3D switch at the top, scale bar and zoom along the
+ * bottom. Phone (narrow stage): switch and zoom sit at the top and only the scale bar stays at the bottom.
  */
 const fitInsets = (size: { width: number }) =>
   size.width < 600
     ? { top: 52, right: 12, bottom: 36, left: 12 }
-    : { top: 56, right: 32, bottom: 76, left: 32 };
+    : { top: 76, right: 32, bottom: 76, left: 32 };
 
 /** State and actions of the floor plan editor for one project. */
 export function usePlanEditor(project: Project) {
@@ -50,6 +51,24 @@ export function usePlanEditor(project: Project) {
   const selection = ref<Selection>();
   const viewport = ref<Viewport>({ offset: { x: 0, y: 0 }, scale: 0.1 });
   const canvasSize = ref({ width: 800, height: 600 });
+
+  // --- 3D view -----------------------------------------------------------------
+  const view = ref<"2d" | "3d">("2d");
+  /** Second style shown next to the plan's own, to compare them. */
+  const compareStyle = ref<StyleId>();
+  /** Walls cut at 1 m to see into the rooms, or up to the ceiling. */
+  const cutWalls = ref(true);
+  /** Plan point the 3D camera looks at; new pieces land there while in 3D. */
+  const focusPoint = ref<Point>();
+  // Drawing and the floor plan template only exist on the 2D plan.
+  watch(tool, (t) => (t === "room" || SCAN_TOOLS.includes(t)) && (view.value = "2d"));
+  watch(view, (v) => {
+    if (v === "3d" && tool.value !== "furniture") tool.value = "select";
+  });
+  watch(
+    () => plan.value.rooms.length,
+    (rooms) => !rooms && (view.value = "2d"),
+  );
 
   // --- history -------------------------------------------------------------
   const apply = (next: Plan) => (history.value = push(history.value, next));
@@ -139,10 +158,9 @@ export function usePlanEditor(project: Project) {
   }
 
   function createFurniture(item: Omit<FurnitureItem, "id" | "position" | "rotation">) {
-    const center = toWorld(viewport.value, {
-      x: canvasSize.value.width / 2,
-      y: canvasSize.value.height / 2,
-    });
+    const center =
+      (view.value === "3d" && focusPoint.value) ||
+      toWorld(viewport.value, { x: canvasSize.value.width / 2, y: canvasSize.value.height / 2 });
     const full: FurnitureItem = {
       ...item,
       id: newId(),
@@ -158,6 +176,9 @@ export function usePlanEditor(project: Project) {
     apply(updateFurniture(plan.value, id, patch));
   const changeRoom = (id: string, patch: Partial<Omit<Room, "id">>) =>
     apply(updateRoom(plan.value, id, patch));
+
+  const setStyle = (style: StyleId) => apply({ ...plan.value, style });
+  const setCeilingHeight = (ceilingHeight: number) => apply({ ...plan.value, ceilingHeight });
 
   function rotateSelected(delta: number) {
     const item = selectedFurniture.value;
@@ -284,6 +305,12 @@ export function usePlanEditor(project: Project) {
     focusRoom,
     viewport,
     canvasSize,
+    view,
+    compareStyle,
+    cutWalls,
+    focusPoint,
+    setStyle,
+    setCeilingHeight,
     saveState,
     canUndo,
     canRedo,

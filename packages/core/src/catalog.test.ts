@@ -14,6 +14,7 @@ describe("guessCategory", () => {
     expect(guessCategory("Küchenschrank")).toBe("kitchen-bath");
     expect(guessCategory("Schlafsofa Nova")).toBe("beds");
     expect(guessCategory("Schreibtischstuhl Flex")).toBe("seating");
+    expect(guessCategory("Couchtisch Lack")).toBe("tables");
   });
 
   test("trusts earlier texts first and falls back to other", () => {

@@ -3,3 +3,4 @@ export * from "./geometry.ts";
 export * from "./plan.ts";
 export * from "./catalog.ts";
 export * from "./scan.ts";
+export * from "./look.ts";

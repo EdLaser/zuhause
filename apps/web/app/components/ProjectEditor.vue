@@ -4,13 +4,34 @@ import type { Project } from "@zuhause/core";
 const props = defineProps<{ project: Project }>();
 const editor = usePlanEditor(props.project);
 provide(PlanEditorKey, editor);
-const { plan, selection, viewport, tool } = editor;
+const { plan, selection, viewport, tool, view } = editor;
 
-// Deep links: ?piece=<id> or ?room=<id> select on load.
+const viewOptions = [
+  { value: "2d", label: "2D" },
+  { value: "3d", label: "3D" },
+];
+const viewModel = computed({
+  get: () => view.value,
+  set: (v) => (view.value = (Array.isArray(v) ? v[0] : v) === "3d" ? "3d" : "2d"),
+});
+/** The 3D view and three.js are only loaded once they are opened. */
+const scene = ref<{
+  fit: () => void;
+  fromAbove: () => void;
+  overview: () => void;
+  eyeLevel: () => void;
+  zoomBy: (factor: number) => void;
+}>();
+const zoomBy = (factor: number) =>
+  view.value === "3d" ? scene.value?.zoomBy(factor) : editor.zoomBy(factor);
+const fit = () => (view.value === "3d" ? scene.value?.fit() : editor.fitView());
+
+// Deep links: ?piece=<id> or ?room=<id> select on load, ?view=3d opens the 3D view.
 const route = useRoute();
 onMounted(() => {
   const piece = route.query.piece;
   const room = route.query.room;
+  if (route.query.view === "3d" && plan.value.rooms.length) view.value = "3d";
   if (typeof piece === "string" && plan.value.furniture.some((f) => f.id === piece)) {
     selection.value = { kind: "furniture", id: piece };
   } else if (typeof room === "string" && plan.value.rooms.some((r) => r.id === room)) {
@@ -46,7 +67,19 @@ const scaleBar = computed(() => {
       </button>
     </nav>
     <main class="stage">
-      <EditorPlanCanvas />
+      <!-- The plan stays mounted under the 3D view: it keeps its zoom and the shortcuts. -->
+      <div class="plan-layer" :class="{ covered: view === '3d' }">
+        <EditorPlanCanvas />
+      </div>
+      <LazyEditorPlanScene v-if="view === '3d'" ref="scene" />
+      <ToggleGroup
+        v-if="plan.rooms.length"
+        v-model="viewModel"
+        :options="viewOptions"
+        type="single"
+        aria-label="Ansicht"
+        class="view-switch switch"
+      />
       <div
         v-if="
           !plan.rooms.length && !plan.underlay && tool === 'select' && !editor.scan.pending.value
@@ -63,13 +96,18 @@ const scaleBar = computed(() => {
           <Button @click="editor.scan.uploadRequests.value++">Grundriss hochladen</Button>
         </div>
       </div>
-      <div class="scale" aria-hidden="true" :style="{ '--scale-px': scaleBar.px }">
+      <div v-if="view === '3d'" class="angles">
+        <Button @click="scene?.overview()">Schräg</Button>
+        <Button @click="scene?.fromAbove()">Von oben</Button>
+        <Button @click="scene?.eyeLevel()">Augenhöhe</Button>
+      </div>
+      <div v-else class="scale" aria-hidden="true" :style="{ '--scale-px': scaleBar.px }">
         <i />{{ scaleBar.label }}
       </div>
       <div class="zoom">
-        <Button aria-label="Verkleinern" @click="editor.zoomBy(1 / 1.25)">−</Button>
-        <Button aria-label="Vergrößern" @click="editor.zoomBy(1.25)">+</Button>
-        <Button @click="editor.fitView()">Einpassen</Button>
+        <Button aria-label="Verkleinern" @click="zoomBy(1 / 1.25)">−</Button>
+        <Button aria-label="Vergrößern" @click="zoomBy(1.25)">+</Button>
+        <Button @click="fit()">Einpassen</Button>
       </div>
     </main>
     <EditorSidebar class="side" />
@@ -100,6 +138,32 @@ const scaleBar = computed(() => {
   min-height: 0;
   overflow: hidden;
   background-color: var(--ground);
+}
+.plan-layer {
+  height: 100%;
+}
+.plan-layer.covered {
+  visibility: hidden;
+}
+.view-switch {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.5rem;
+  display: flex;
+}
+.view-switch :deep(.akaza-toggle-group-item) {
+  min-height: 2.25rem;
+  padding: 0 0.9rem;
+  font-size: 0.9375rem;
+}
+.angles {
+  position: absolute;
+  left: 1.5rem;
+  bottom: 1.25rem;
+  display: flex;
+}
+.angles :deep(.akaza-button + .akaza-button) {
+  border-left: 0;
 }
 .start {
   position: absolute;
@@ -170,7 +234,16 @@ const scaleBar = computed(() => {
     right: 0.75rem;
     bottom: auto;
   }
-  .scale {
+  .view-switch {
+    top: 0.75rem;
+    right: auto;
+    left: 0.75rem;
+  }
+  .view-switch :deep(.akaza-toggle-group-item) {
+    min-height: 2.5rem;
+  }
+  .scale,
+  .angles {
     left: 0.75rem;
     bottom: 0.75rem;
   }
