@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import type { CatalogItem } from "@zuhause/core";
+import type { Grouping } from "~/composables/useCatalogGrouping";
 
 /** One piece of the catalog: its drawing, photo and dimensions, and the form to correct it. */
 const props = defineProps<{
   item: CatalogItem;
   scaleMm: number;
+  /** What the group's heading already says is left out of the row. */
+  grouping: Grouping;
   /** Brings a piece into view. No event, because a piece taken back has a new row by then. */
   show: (id: string) => void;
 }>();
@@ -17,9 +20,6 @@ const imageFailed = ref(false);
 const removed = computed(() => catalog.isRemoved(props.item.id));
 
 const cm = (mm: number) => formatCm(mmToCm(mm));
-const added = (iso: string) =>
-  new Date(iso).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" });
-
 function edit() {
   saved.value = false;
   editing.value = true;
@@ -74,14 +74,16 @@ async function restore() {
             {{ cm(item.dimensions.height) }} cm</span
           >
           <span class="meta">
-            {{ categoryLabel(item.category) }} ·
+            <template v-if="grouping === 'shop'">{{ categoryLabel(item.category) }}</template>
+            <template v-else-if="item.source.type === 'manual'">Eigene Maße</template>
             <a
               v-if="item.source.type === 'shop'"
               :href="item.source.url"
               target="_blank"
               rel="noopener noreferrer"
-              >{{ item.source.shop }}</a
-            ><template v-else>Eigene Maße</template> · {{ added(item.createdAt) }}
+              :aria-label="`${item.name} bei ${item.source.shop} ansehen`"
+              >{{ grouping === "shop" ? "Zum Shop" : item.source.shop }}</a
+            >
           </span>
         </span>
         <span class="actions">
@@ -136,13 +138,17 @@ async function restore() {
 }
 .info strong {
   font-weight: 600;
+  hyphens: auto;
   overflow-wrap: anywhere;
 }
 .dims-text {
   font-size: 0.9375rem;
 }
 .meta {
-  font-size: 0.875rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  font-size: 0.9375rem;
   color: var(--ink-soft);
 }
 .actions {
@@ -156,17 +162,30 @@ async function restore() {
   font-weight: 500;
 }
 @media (max-width: 560px) {
-  .row {
-    flex-wrap: wrap;
-  }
   .photo {
     display: none;
   }
+  .row {
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+  }
   .row .actions {
     flex-basis: 100%;
+    gap: 0;
   }
   .row .actions :deep(.akaza-button) {
     flex: 1;
+  }
+  .saved:not(:empty) {
+    margin-right: 0.75rem;
+  }
+  .meta {
+    align-items: center;
+  }
+  .meta a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
   }
 }
 </style>

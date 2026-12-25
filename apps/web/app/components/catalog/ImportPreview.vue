@@ -141,7 +141,7 @@ function place() {
   object-fit: contain;
 }
 .photo figcaption {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--ink-soft);
 }
 .facts {
@@ -157,7 +157,7 @@ function place() {
   overflow-wrap: anywhere;
 }
 .facts a {
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 .check {
   margin-top: 0.2rem;
@@ -167,7 +167,7 @@ function place() {
 .notice {
   margin: 0;
   padding: 0.5rem 0.6rem;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   border: 2px solid var(--ink);
   background-image: repeating-linear-gradient(
     45deg,
