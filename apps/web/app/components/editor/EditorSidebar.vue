@@ -360,6 +360,8 @@ watch(tool, async (t, before) => {
           </button>
         </li>
       </ul>
+      <!-- In 3D and on the tour it stands with the walls, under "Stil und Material". -->
+      <EditorCeilingField v-if="view === '2d' && plan.rooms.length && !readonly" />
     </section>
 
     <section
