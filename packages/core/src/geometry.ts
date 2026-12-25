@@ -169,13 +169,24 @@ export function overlapDepth(
   return best;
 }
 
-function distanceToSegment(p: Point, a: Point, b: Point): number {
+export function distanceToSegment(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const lengthSq = dx * dx + dy * dy;
   const t =
     lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSq));
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/** Shortest distance between two segments; 0 where they cross or touch. */
+export function segmentDistance(p: Segment, q: Segment): number {
+  if (segmentsProperlyIntersect(p.a, p.b, q.a, q.b)) return 0;
+  return Math.min(
+    distanceToSegment(p.a, q.a, q.b),
+    distanceToSegment(p.b, q.a, q.b),
+    distanceToSegment(q.a, p.a, p.b),
+    distanceToSegment(q.b, p.a, p.b),
+  );
 }
 
 /** How far the shape sticks out of the outline: the largest distance of an outside corner to the outline. */

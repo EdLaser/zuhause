@@ -34,6 +34,12 @@ Bun workspace with its own `package.json`, `tsconfig.json` and the scripts
 - Geometry helpers check whether a piece fits inside a room (`fitsInside`) and
   which pieces overlap (`findCollisions`). `placementIssues` also reports pieces
   standing in a door's swing (`doorSwing`).
+- `tourStops` (`tour.ts`) works out where one can stand in each room and which spots are
+  connected, for the room tour. Nothing of it is stored: it follows from rooms, openings and
+  furniture. Stops stay clear of walls, furniture and open doors; rooms are only linked through
+  doors and doorways between them; every room has at least one stop. Where furniture leaves no way
+  around, a way may pass over low pieces, never through tall ones. `tourRoute` finds the shortest
+  way between two stops.
 
 The same model drives the 2D editor and the three.js 3D view; 3D only adds height
 and materials on top of the footprint.

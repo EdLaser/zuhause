@@ -1,4 +1,10 @@
-import { containsPoint, footprint, type FurnitureItem, type Point } from "@zuhause/core";
+import {
+  containsPoint,
+  EYE_BLOCKING_HEIGHT,
+  footprint,
+  type FurnitureItem,
+  type Point,
+} from "@zuhause/core";
 
 export type Vec3 = [x: number, y: number, z: number];
 
@@ -45,7 +51,6 @@ export function fitDistance(
 }
 
 const CORNER_INSET = 450;
-const EYE_BLOCKING_HEIGHT = 1300;
 
 /**
  * Where to stand to take in a room: the corner farthest from its middle, a step in from the
