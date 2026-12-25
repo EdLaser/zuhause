@@ -64,3 +64,19 @@ test("statusLabel", () => {
   expect(statusLabel(undefined)).toBe("Passt");
   expect(statusLabel([{ kind: "outside", depth: 10 }])).toBe("Ragt raus");
 });
+
+test("a piece in a door's swing says how far, and where to move it", () => {
+  const item = {
+    id: "k",
+    name: "Kommode",
+    dimensions: { width: 1000, depth: 400, height: 800 },
+    position: { x: 0, y: 0 },
+    rotation: 0,
+    source: { type: "manual" as const },
+  };
+  const issues = [{ kind: "door" as const, opening: "t", depth: 123, direction: { x: 1, y: 0 } }];
+  const verdict = describePlacement(item, issues, { rooms: [], furniture: [item] });
+  expect(verdict.findings).toEqual(["Steht 13 cm im Schwenkbereich einer Tür."]);
+  expect(verdict.suggestion).toBe("Rück „Kommode“ 13 cm nach rechts.");
+  expect(statusLabel(issues)).toBe("Vor der Tür");
+});

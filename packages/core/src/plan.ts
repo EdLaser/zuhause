@@ -1,4 +1,5 @@
 import { containsPoint, fitsInside, footprint, overlapDepth, protrusion } from "./geometry.ts";
+import { doorSwing } from "./openings.ts";
 import type { FurnitureItem, Plan, Point, Room } from "./schema.ts";
 
 /** Rounds a value to the nearest multiple of `step` (millimetres). */
@@ -40,6 +41,8 @@ export const updateRoom = (plan: Plan, id: string, patch: Partial<Omit<Room, "id
 export const removeRoom = (plan: Plan, id: string): Plan => ({
   ...plan,
   rooms: plan.rooms.filter((r) => r.id !== id),
+  // Doors and windows go with the wall they are in.
+  ...(plan.openings && { openings: plan.openings.filter((o) => o.room !== id) }),
 });
 
 export const addFurniture = (plan: Plan, item: FurnitureItem): Plan => ({
@@ -79,11 +82,20 @@ export type PlacementIssue =
       depth: number;
       /** Room that contains the piece's centre, if any. */
       room?: string;
+    }
+  | {
+      kind: "door";
+      /** The door whose swing the piece stands in. */
+      opening: string;
+      /** How far it stands in the swing, in millimetres. */
+      depth: number;
+      /** Unit direction that moves the piece out of the way. */
+      direction: Point;
     };
 
 /**
- * Checks every piece of furniture: does it overlap another piece, and does it
- * sit fully inside one room? Each issue carries the measurement that proves it.
+ * Checks every piece of furniture: does it overlap another piece, does it stand in the
+ * way of a door, and does it sit fully inside one room? Each issue carries the measurement that proves it.
  * Pieces without issues are left out. With no rooms yet, "outside" is not reported.
  */
 export function placementIssues(plan: Plan): Map<string, PlacementIssue[]> {
@@ -105,6 +117,15 @@ export function placementIssues(plan: Plan): Map<string, PlacementIssue[]> {
         depth: overlap.depth,
         direction: { x: -overlap.direction.x, y: -overlap.direction.y },
       });
+    }
+  }
+
+  for (const opening of plan.openings ?? []) {
+    const swing = doorSwing(plan.rooms, opening);
+    if (!swing) continue;
+    for (const { item, shape } of shapes) {
+      const overlap = overlapDepth(shape, swing);
+      if (overlap) add(item.id, { kind: "door", opening: opening.id, ...overlap });
     }
   }
 

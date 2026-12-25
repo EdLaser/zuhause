@@ -1,5 +1,11 @@
 import {
   addFurniture,
+  addOpening,
+  DEFAULT_CEILING_HEIGHT,
+  fitOpening,
+  nearestWall,
+  removeOpening,
+  replaceOpening,
   containsPoint,
   addRoom,
   placementIssues,
@@ -11,19 +17,21 @@ import {
   underlayBounds,
   calibrateUnderlay,
   type FurnitureItem,
+  type Opening,
   type Plan,
   type Point,
   type Project,
   type Room,
   type StyleId,
   type Underlay,
+  snap,
 } from "@zuhause/core";
 import type { InjectionKey } from "vue";
 
 /** Toolbar tools, plus the three floor plan scan tools the Vorlage panel starts. */
-export type Tool = "select" | "room" | "furniture" | "measure" | "detect" | "align";
+export type Tool = "select" | "room" | "opening" | "furniture" | "measure" | "detect" | "align";
 export const SCAN_TOOLS: readonly Tool[] = ["measure", "detect", "align"];
-export type Selection = { kind: "furniture" | "room"; id: string } | undefined;
+export type Selection = { kind: "furniture" | "room" | "opening"; id: string } | undefined;
 export type SaveState = "saved" | "saving" | "unsaved" | "error";
 
 const AUTOSAVE_DELAY_MS = 600;
@@ -56,12 +64,12 @@ export function usePlanEditor(project: Project) {
   const view = ref<"2d" | "3d">("2d");
   /** Second style shown next to the plan's own, to compare them. */
   const compareStyle = ref<StyleId>();
-  /** Walls cut at 1 m to see into the rooms, or up to the ceiling. */
+  /** Walls cut low to see into the rooms, or up to the ceiling. */
   const cutWalls = ref(true);
   /** Plan point the 3D camera looks at; new pieces land there while in 3D. */
   const focusPoint = ref<Point>();
   // Drawing and the floor plan template only exist on the 2D plan.
-  watch(tool, (t) => (t === "room" || SCAN_TOOLS.includes(t)) && (view.value = "2d"));
+  watch(tool, (t) => ["room", "opening", ...SCAN_TOOLS].includes(t) && (view.value = "2d"));
   watch(view, (v) => {
     if (v === "3d" && tool.value !== "furniture") tool.value = "select";
   });
@@ -101,10 +109,17 @@ export function usePlanEditor(project: Project) {
       : undefined,
   );
 
-  /** The room the inspector is about: the selected room, or the room holding the selected piece. */
+  const selectedOpening = computed(() =>
+    selection.value?.kind === "opening"
+      ? plan.value.openings?.find((o) => o.id === selection.value!.id)
+      : undefined,
+  );
+
+  /** The room the inspector is about: the selected one, or that of the selected piece or opening. */
   const focusRoom = computed(
     () =>
       selectedRoom.value ??
+      plan.value.rooms.find((r) => r.id === selectedOpening.value?.room) ??
       (selectedFurniture.value
         ? plan.value.rooms.find((r) => containsPoint(r.outline, selectedFurniture.value!.position))
         : undefined),
@@ -172,6 +187,50 @@ export function usePlanEditor(project: Project) {
     tool.value = "select";
   }
 
+  // --- doors and windows -------------------------------------------------------------------
+  const openingPreset = shallowRef<OpeningPreset>(OPENING_PRESETS[0]!);
+
+  /**
+   * `opening` moved to the wall nearest to a plan point, or undefined when no wall is within
+   * `reach` or it does not fit there. On a wall between two rooms it stays with its own room.
+   */
+  function openingAt(opening: Opening, p: Point, reach: number): Opening | undefined {
+    const rooms = plan.value.rooms;
+    const nearest = nearestWall(rooms, p, reach);
+    if (!nearest) return undefined;
+    const own = nearestWall(
+      rooms.filter((r) => r.id === opening.room),
+      p,
+      nearest.distance + 1,
+    );
+    const { room, edge, at } = own ?? nearest;
+    // The distance to the corner snaps to 1 cm, because that is what gets measured.
+    const half = opening.width / 2;
+    return fitOpening(plan.value, { ...opening, room, edge, at: snap(at - half, 10) + half });
+  }
+
+  /** What the chosen preset would become at a plan point. */
+  const newOpeningAt = (p: Point, reach: number) =>
+    openingAt({ ...openingPreset.value.opening, id: newId(), room: "", edge: 0, at: 0 }, p, reach);
+
+  function createOpening(opening: Opening) {
+    apply(addOpening(plan.value, opening));
+    selection.value = { kind: "opening", id: opening.id };
+  }
+
+  /** Changes a door or window, or says what keeps the change from fitting. */
+  function changeOpening(id: string, patch: Partial<Opening>): "wall" | "height" | undefined {
+    const current = plan.value.openings?.find((o) => o.id === id);
+    if (!current) return undefined;
+    const next = { ...current, ...patch };
+    const ceiling = plan.value.ceilingHeight ?? DEFAULT_CEILING_HEIGHT;
+    if ((patch.height || patch.sill) && next.sill + next.height > ceiling) return "height";
+    const fitted = fitOpening(plan.value, next);
+    if (!fitted) return "wall";
+    apply(replaceOpening(plan.value, fitted));
+    return undefined;
+  }
+
   const changeFurniture = (id: string, patch: Partial<Omit<FurnitureItem, "id">>) =>
     apply(updateFurniture(plan.value, id, patch));
   const changeRoom = (id: string, patch: Partial<Omit<Room, "id">>) =>
@@ -188,9 +247,8 @@ export function usePlanEditor(project: Project) {
   function deleteSelected() {
     const s = selection.value;
     if (!s) return;
-    apply(
-      s.kind === "furniture" ? removeFurniture(plan.value, s.id) : removeRoom(plan.value, s.id),
-    );
+    const remove = { furniture: removeFurniture, room: removeRoom, opening: removeOpening }[s.kind];
+    apply(remove(plan.value, s.id));
     selection.value = undefined;
   }
 
@@ -302,6 +360,12 @@ export function usePlanEditor(project: Project) {
     selection,
     selectedFurniture,
     selectedRoom,
+    selectedOpening,
+    openingPreset,
+    openingAt,
+    newOpeningAt,
+    createOpening,
+    changeOpening,
     focusRoom,
     viewport,
     canvasSize,

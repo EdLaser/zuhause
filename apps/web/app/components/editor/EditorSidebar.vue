@@ -3,8 +3,18 @@ import { area, containsPoint, guessCategory, type CreateCatalogItem } from "@zuh
 import type { ConfirmedImport } from "../catalog/ImportPreview.vue";
 
 const editor = useEditor();
-const { plan, issues, selectedFurniture, selectedRoom, focusRoom, selection, tool, unseen, view } =
-  editor;
+const {
+  plan,
+  issues,
+  selectedFurniture,
+  selectedRoom,
+  selectedOpening,
+  focusRoom,
+  selection,
+  tool,
+  unseen,
+  view,
+} = editor;
 
 // --- add furniture -------------------------------------------------------------------
 const catalog = useCatalog();
@@ -243,6 +253,18 @@ watch(tool, async (t, before) => {
           @change="renameRoom(($event.target as HTMLInputElement).value)"
         />
       </Field>
+    </section>
+
+    <section v-else-if="selectedOpening" class="sec" aria-labelledby="opening-title">
+      <EditorOpeningInspector :opening="selectedOpening" />
+    </section>
+
+    <section v-if="tool === 'opening'" class="sec raised" aria-labelledby="openings-title">
+      <h2 id="openings-title" class="sec-title">Türen und Fenster</h2>
+      <p v-if="!plan.rooms.length" class="empty">
+        Zeichne zuerst einen Raum, dann setzt du Türen und Fenster in seine Wände.
+      </p>
+      <EditorOpeningPanel v-else />
     </section>
 
     <section v-if="plan.furniture.length" class="sec" aria-labelledby="furniture-title">

@@ -113,9 +113,37 @@ export const Underlay = z.object({
 });
 export type Underlay = z.infer<typeof Underlay>;
 
+/** A door, a window, or a doorway without a door. */
+export const OpeningKind = z.enum(["door", "window", "passage"]);
+export type OpeningKind = z.infer<typeof OpeningKind>;
+
+/**
+ * An opening in a wall. It belongs to one edge of one room's outline; where another room lies
+ * behind the wall, it opens that room's wall as well.
+ */
+export const Opening = z.object({
+  id: Id,
+  kind: OpeningKind,
+  room: Id,
+  /** Index of the outline edge, which runs from that corner to the next. */
+  edge: z.number().int().nonnegative(),
+  /** Distance of the opening's middle from the edge's first corner. */
+  at: Millimetres,
+  width: Millimetres.positive(),
+  height: Millimetres.positive(),
+  /** Height of the lower edge above the floor; 0 for doors. */
+  sill: Millimetres,
+  /** Which end of the opening the door hangs on, along the edge. */
+  hinge: z.enum(["start", "end"]).optional(),
+  /** Whether the door swings into its room or out of it. */
+  swing: z.enum(["in", "out"]).optional(),
+});
+export type Opening = z.infer<typeof Opening>;
+
 export const Plan = z.object({
   rooms: z.array(Room),
   furniture: z.array(FurnitureItem),
+  openings: z.array(Opening).optional(),
   underlay: Underlay.optional(),
   /** Look of the 3D view; `drawing` when left out. */
   style: StyleId.optional(),

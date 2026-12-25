@@ -53,6 +53,10 @@ export function describePlacement(
       findings.push(`Überlappt ${ceilCm(issue.depth)} cm mit „${name(issue.with)}“.`);
       const word = directionWord(issue.direction);
       suggestion ??= word ? `Rück „${item.name}“ ${ceilCm(issue.depth)} cm ${word}.` : undefined;
+    } else if (issue.kind === "door") {
+      findings.push(`Steht ${ceilCm(issue.depth)} cm im Schwenkbereich einer Tür.`);
+      const word = directionWord(issue.direction);
+      suggestion ??= word ? `Rück „${item.name}“ ${ceilCm(issue.depth)} cm ${word}.` : undefined;
     } else {
       const room = roomName(issue.room);
       findings.push(
@@ -68,5 +72,6 @@ export function describePlacement(
 /** Status word for list rows. */
 export function statusLabel(issues: PlacementIssue[] | undefined): string {
   if (!issues?.length) return "Passt";
-  return issues.some((i) => i.kind === "collision") ? "Überlappt" : "Ragt raus";
+  if (issues.some((i) => i.kind === "collision")) return "Überlappt";
+  return issues.some((i) => i.kind === "outside") ? "Ragt raus" : "Vor der Tür";
 }

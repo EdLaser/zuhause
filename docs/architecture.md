@@ -24,11 +24,16 @@ Bun workspace with its own `package.json`, `tsconfig.json` and the scripts
   a 2D top view with x to the right and y downwards.
 - `Project` — one home being planned; holds a `Plan`.
 - `Plan` — `rooms` (closed outlines) and `furniture`.
+- `Opening` — a door, window or doorway in a wall. It is anchored to one edge of one
+  room's outline (`room`, `edge`, `at`), and `placeOpening` finds the room behind the
+  wall, so one door opens both rooms' walls, also across the gap of a scanned plan.
+  `fitOpening` keeps openings inside their wall and off each other.
 - `FurnitureItem` — dimensions (width × depth × height), centre position,
   rotation and a `source`: `manual` (measured by hand) or `shop` (imported from a
   shop URL).
 - Geometry helpers check whether a piece fits inside a room (`fitsInside`) and
-  which pieces overlap (`findCollisions`).
+  which pieces overlap (`findCollisions`). `placementIssues` also reports pieces
+  standing in a door's swing (`doorSwing`).
 
 The same model drives the 2D editor and the three.js 3D view; 3D only adds height
 and materials on top of the footprint.
@@ -144,9 +149,9 @@ view is first opened (`/projects/<id>?view=3d` opens it directly).
 - **Walls** (`wallPanels` in `@zuhause/core`) stand behind the room outline, so
   they never cover measured floor. Every room has its own wall face, and only
   faces turned towards the camera are shown, so one always looks into the rooms.
-  In the overview walls are cut at 1 m, as in a floor plan's section; at eye level
-  they reach the ceiling (`Plan.ceilingHeight`, 2.5 m by default). Doors and
-  windows are not part of the plan yet, so walls are closed.
+  In the overview walls are cut at 1.2 m, as in a floor plan's section; at eye level
+  they reach the ceiling (`Plan.ceilingHeight`, 2.5 m by default). Openings cut
+  holes into the panels (`panelCutouts`); doors stand open as drawn on the plan.
 - **Furniture** (`furniture-parts.ts`) is built from a few boxes that read as a
   sofa, table, bed or shelf. The kind is guessed from the name; the parts always
   fill the measured dimensions exactly. The back is the top edge of the unrotated
