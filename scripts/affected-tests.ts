@@ -68,6 +68,14 @@ const E2E_COVERS: Record<string, string[]> = {
     "apps/web/app/components/editor/{PlanCanvas,TourScene}.vue",
     "apps/web/app/utils/{look-around,scene-stage,viewport}.ts",
   ],
+  "apps/web/e2e/touch-room.spec.ts": [
+    "apps/web/app/pages/projects/**",
+    "apps/web/app/components/ProjectEditor.vue",
+    "apps/web/app/components/editor/{PlanCanvas,EditorSidebar,EditorToolbar}.vue",
+    "apps/web/app/composables/{usePlanEditor,useTouch}.ts",
+    "apps/web/app/utils/viewport.ts",
+    "packages/core/src/{geometry,plan,room-size}.ts",
+  ],
   "apps/web/e2e/editor.spec.ts": [
     "apps/web/app/pages/projects/**",
     "apps/web/app/components/ProjectEditor.vue",
