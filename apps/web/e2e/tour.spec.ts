@@ -153,3 +153,40 @@ test("with reduced motion one is there at once", async ({ page, project }) => {
   // The next ways are on offer without any walk in between.
   await expect(page.getByRole("button", { name: "Zu Bad" })).toBeVisible({ timeout: 1000 });
 });
+
+test("a shared link opens the tour on a phone, without an account", async ({
+  page,
+  project,
+  browser,
+}) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.request.patch(`${API}/projects/${project.id}`, { data: { plan: withDoor } });
+  await page.goto(`/projects/${project.id}?view=tour&room=bath`);
+  await page.getByRole("button", { name: "Teilen", exact: true }).click();
+  const viewing = page
+    .getByRole("dialog", { name: "Teilen" })
+    .locator("section", { has: page.getByRole("heading", { name: "Ansehen" }) });
+  await viewing.getByRole("button", { name: "Link erstellen" }).click();
+  await viewing.getByRole("button", { name: "Link zum Rundgang kopieren" }).click();
+  await expect(viewing.getByRole("button", { name: "Rundgang kopiert" })).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+
+  const guest = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const phone = await guest.newPage();
+  await phone.goto(link);
+  // It starts where the sender stood, and the rooms have the screen to themselves.
+  await expect(phone.getByRole("application", { name: "Rundgang, Bad" })).toBeVisible();
+  await expect(phone.getByText("Nur ansehen")).toBeVisible();
+  await expect(phone.getByRole("complementary")).toBeHidden();
+  await phone.getByRole("button", { name: "Zu Wohnzimmer" }).tap();
+  await expect(phone.getByRole("application", { name: "Rundgang, Wohnzimmer" })).toBeVisible();
+  // Rooms without a door are no concern of someone who only looks.
+  await phone.getByRole("button", { name: "Arbeitszimmer, hingehen" }).tap();
+  await expect(phone.getByRole("application", { name: "Rundgang, Arbeitszimmer" })).toBeVisible();
+  await expect(phone.getByText("Von hier führt noch keine Tür weiter")).toBeHidden();
+  await guest.close();
+});
