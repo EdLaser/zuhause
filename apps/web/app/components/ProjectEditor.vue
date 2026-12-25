@@ -1,20 +1,22 @@
 <script setup lang="ts">
 import type { Project } from "@zuhause/core";
+import type { PlanView } from "~/composables/usePlanEditor";
 
 const props = defineProps<{ project: Project; shareToken?: string }>();
 const editor = usePlanEditor(props.project, props.shareToken);
 provide(PlanEditorKey, editor);
-const { plan, selection, viewport, tool, view } = editor;
+const { plan, selection, selectedFurniture, viewport, tool, view } = editor;
 
-const viewOptions = [
+const viewOptions: { value: PlanView; label: string }[] = [
   { value: "2d", label: "2D" },
   { value: "3d", label: "3D" },
+  { value: "tour", label: "Rundgang" },
 ];
 const viewModel = computed({
   get: () => view.value,
-  set: (v) => (view.value = (Array.isArray(v) ? v[0] : v) === "3d" ? "3d" : "2d"),
+  set: (v) => (view.value = ((Array.isArray(v) ? v[0] : v) as PlanView | undefined) ?? view.value),
 });
-/** The 3D view and three.js are only loaded once they are opened. */
+/** The 3D views and three.js are only loaded once they are opened. */
 const scene = ref<{
   fit: () => void;
   fromAbove: () => void;
@@ -22,21 +24,24 @@ const scene = ref<{
   eyeLevel: () => void;
   zoomBy: (factor: number) => void;
 }>();
+const tour = ref<{ zoomBy: (factor: number) => void; resetView: () => void }>();
 const zoomBy = (factor: number) =>
-  view.value === "3d" ? scene.value?.zoomBy(factor) : editor.zoomBy(factor);
-const fit = () => (view.value === "3d" ? scene.value?.fit() : editor.fitView());
+  ({ "2d": editor, "3d": scene.value, tour: tour.value })[view.value]?.zoomBy(factor);
+const fit = () =>
+  ({ "2d": editor.fitView, "3d": scene.value?.fit, tour: tour.value?.resetView })[view.value]?.();
 
-// Deep links: ?piece=<id> or ?room=<id> select on load, ?view=3d opens the 3D view.
+// Deep links: ?piece=<id> or ?room=<id> select on load, ?view=3d or ?view=tour open those views.
 const route = useRoute();
 onMounted(() => {
   const piece = route.query.piece;
   const room = route.query.room;
-  if (route.query.view === "3d" && plan.value.rooms.length) view.value = "3d";
   if (typeof piece === "string" && plan.value.furniture.some((f) => f.id === piece)) {
     selection.value = { kind: "furniture", id: piece };
   } else if (typeof room === "string" && plan.value.rooms.some((r) => r.id === room)) {
     editor.fitRoom(room);
   }
+  const wanted = route.query.view;
+  if ((wanted === "3d" || wanted === "tour") && plan.value.rooms.length) view.value = wanted;
 });
 
 /** Scale bar of 0.5, 1, 2 or 5 m, whichever is closest to 100 px at the current zoom. */
@@ -53,7 +58,7 @@ const scaleBar = computed(() => {
 </script>
 
 <template>
-  <div class="editor">
+  <div class="editor" :class="{ touring: view === 'tour' && !selectedFurniture }">
     <EditorToolbar class="bar" />
     <nav v-if="plan.rooms.length" class="room-switch" aria-label="Räume">
       <button
@@ -68,10 +73,11 @@ const scaleBar = computed(() => {
     </nav>
     <main class="stage">
       <!-- The plan stays mounted under the 3D view: it keeps its zoom and the shortcuts. -->
-      <div class="plan-layer" :class="{ covered: view === '3d' }">
+      <div class="plan-layer" :class="{ covered: view !== '2d' }">
         <EditorPlanCanvas />
       </div>
       <LazyEditorPlanScene v-if="view === '3d'" ref="scene" />
+      <LazyEditorTourScene v-else-if="view === 'tour'" ref="tour" />
       <ToggleGroup
         v-if="plan.rooms.length"
         v-model="viewModel"
@@ -118,13 +124,18 @@ const scaleBar = computed(() => {
         <Button @click="scene?.fromAbove()">Von oben</Button>
         <Button @click="scene?.eyeLevel()">Augenhöhe</Button>
       </div>
-      <div v-else class="scale" aria-hidden="true" :style="{ '--scale-px': scaleBar.px }">
+      <div
+        v-else-if="view === '2d'"
+        class="scale"
+        aria-hidden="true"
+        :style="{ '--scale-px': scaleBar.px }"
+      >
         <i />{{ scaleBar.label }}
       </div>
       <div class="zoom">
         <Button aria-label="Verkleinern" @click="zoomBy(1 / 1.25)">−</Button>
         <Button aria-label="Vergrößern" @click="zoomBy(1.25)">+</Button>
-        <Button @click="fit()">Einpassen</Button>
+        <Button @click="fit()">{{ view === "tour" ? "Geradeaus" : "Einpassen" }}</Button>
       </div>
     </main>
     <EditorSidebar class="side" />
@@ -262,8 +273,23 @@ const scaleBar = computed(() => {
     right: auto;
     left: 0.75rem;
   }
-  .view-switch :deep(.akaza-toggle-group-item) {
+  /* Three views and the zoom group share one row. */
+  .view-switch :deep(.akaza-toggle-group-item),
+  .zoom :deep(.akaza-button) {
     min-height: 2.5rem;
+    padding: 0 0.45rem;
+    font-size: 0.875rem;
+  }
+  .zoom :deep(.akaza-button) {
+    min-width: 2.25rem;
+  }
+  /* On the tour the rooms fill the screen; the panel comes up for a chosen piece. */
+  .touring {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: "bar" "rooms" "stage";
+  }
+  .touring .side {
+    display: none;
   }
   .scale,
   .angles {
