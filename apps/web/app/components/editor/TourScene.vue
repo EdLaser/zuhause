@@ -857,7 +857,7 @@ canvas:focus-visible {
   font-size: 0.875rem;
   font-weight: 500;
 }
-@media (max-width: 760px) {
+@media (max-width: 1130px) {
   .where {
     top: 4rem;
     left: 0.75rem;

@@ -285,14 +285,21 @@ watch(tool, async (t, before) => {
       />
     </section>
 
-    <section v-else-if="selectedRoom" class="sec inspector" aria-labelledby="room-title">
+    <section v-else-if="selectedRoom" class="sec inspector room" aria-labelledby="room-title">
       <h2 id="room-title" class="display">{{ selectedRoom.name }}</h2>
       <p class="meta">
         {{ sqm(selectedRoom.outline) }} m² · {{ selectedRoom.outline.length }} Ecken
       </p>
       <EditorRoomSize v-if="!readonly" :key="selectedRoom.id" :room="selectedRoom" />
+      <EditorNameField
+        v-if="!readonly"
+        :key="selectedRoom.id"
+        :name="selectedRoom.name"
+        :maxlength="100"
+        @rename="renameRoom"
+      />
       <div v-if="view !== 'tour' || !readonly" class="strip">
-        <Button v-if="view !== 'tour'" @click="editor.fitRoom(selectedRoom.id)"
+        <Button v-if="view !== 'tour'" class="fit" @click="editor.fitRoom(selectedRoom.id)"
           >Raum einpassen</Button
         >
         <Button
@@ -302,13 +309,6 @@ watch(tool, async (t, before) => {
           >Raum entfernen</Button
         >
       </div>
-      <EditorNameField
-        v-if="!readonly"
-        :key="selectedRoom.id"
-        :name="selectedRoom.name"
-        :maxlength="100"
-        @rename="renameRoom"
-      />
     </section>
 
     <section v-else-if="selectedOpening && !readonly" class="sec" aria-labelledby="opening-title">
@@ -811,6 +811,14 @@ h2 + .meta {
   }
   .strip :deep(.akaza-button) {
     min-height: 2.75rem;
+  }
+  /* A room is there to be measured: its sizes come first, removing it last. Its button above the
+     plan already fits it. */
+  .inspector.room .strip {
+    order: 0;
+  }
+  .inspector.room .fit {
+    display: none;
   }
 }
 </style>

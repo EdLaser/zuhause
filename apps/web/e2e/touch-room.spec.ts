@@ -91,12 +91,15 @@ test("a finger moves a wall at its grip only", async ({ project }) => {
   // Next to the grip the wall stays and the plan moves.
   const before = (await room.boundingBox())!;
   const [x, y] = await grip(3);
-  await fingers(page, [[x, y + 60]], [[x + 40, y + 60]]);
+  await fingers(page, [[x, y + 30]], [[x + 40, y + 30]]);
   await expect.poll(async () => (await room.boundingBox())!.x).toBeCloseTo(before.x + 40, 0);
   expect((await savedProject(page, project.id)).plan.rooms).toEqual(plan.rooms);
 
   // The top wall's grip lies free below the switches.
-  await page.getByRole("button", { name: "Raum einpassen" }).tap();
+  await page
+    .getByRole("navigation", { name: "Räume" })
+    .getByRole("button", { name: "Wohnzimmer" })
+    .tap();
   const [tx, ty] = await grip(0);
   await fingers(page, [[tx, ty]], [[tx, ty + 30]]);
   await expect
