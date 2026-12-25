@@ -5,6 +5,8 @@
   "singleQuote": false,
   "trailingComma": "all",
   "ignorePatterns": [
+    ".claude/agents/**",
+    ".claude/skills/**",
     "**/dist/**",
     "**/drizzle/meta/**",
     "bun.lock",

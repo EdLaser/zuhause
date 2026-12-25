@@ -32,10 +32,13 @@ Thumbs.db
 # Claude Code local settings
 .claude/settings.local.json
 
-# impeccable working files (captures, decision-server logs, hook cache)
-.impeccable/review/
-.impeccable/questions/
-.impeccable/hook.cache.json
+# impeccable working files (captures, logs, caches, per-person overrides); shared
+# files such as config.json, design.json and surfaces/*.md stay tracked
+**/.impeccable/config.local.json
+**/.impeccable/hook.cache.json
+**/.impeccable/hook.pending.json
+**/.impeccable/*.png
 **/.impeccable/review/
 **/.impeccable/questions/
-**/.impeccable/hook.cache.json
+**/.impeccable/live/*
+!**/.impeccable/live/config.json
