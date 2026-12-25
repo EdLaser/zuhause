@@ -41,7 +41,7 @@ import {
  * spot to spot. Where the spots are follows from the plan (`tourStops`).
  */
 const editor = useEditor();
-const { plan, selection, issues, focusPoint } = editor;
+const { plan, selection, issues, focusPoint, tool, readonly } = editor;
 
 const CLICK_TOLERANCE_PX = 5;
 /** How far ahead new pieces are put down. */
@@ -73,6 +73,12 @@ const roomOf = (s: TourStop) => plan.value.rooms.find((r) => r.id === s.room);
 const middleOf = (r: Room) => standpoint(r.outline, plan.value.furniture).to;
 /** What to look at from a stop to see most of its room. */
 const viewInto = (r: Room, from: TourStop) => viewFrom(from.position, r.outline, middleOf(r));
+
+/** How wide one sees, in radians. */
+const viewAngle = computed(
+  () =>
+    2 * Math.atan((Math.tan((fov.value * Math.PI) / 360) * size.value.width) / size.value.height),
+);
 
 function standIn(target: Room) {
   const from = overlook(stops.value, target, middleOf(target));
@@ -152,6 +158,33 @@ function advance(now: number) {
   walking.value = false;
 }
 
+/** Goes to a room: on foot when doors lead there, otherwise one is there at once. */
+function goToRoom(target: Room) {
+  const to = overlook(stops.value, target, middleOf(target));
+  if (to && !goTo(to)) standIn(target);
+}
+// The room one is in counts as selected unless a piece is, so the panel and the room lists follow.
+// The other way round, a room selected there or on the map is one to go to.
+function selectOwnRoom() {
+  if (room.value && selection.value?.kind !== "furniture")
+    selection.value = { kind: "room", id: room.value.id };
+}
+watch(() => room.value?.id, selectOwnRoom);
+watch(selection, (s) => {
+  if (s?.kind === "furniture") return;
+  const chosen = s?.kind === "room" && plan.value.rooms.find((r) => r.id === s.id);
+  if (chosen && chosen !== room.value) goToRoom(chosen);
+  else if (!chosen) selectOwnRoom();
+});
+
+/** No door leads out of this room, although there are others. */
+const doorless = computed(
+  () =>
+    plan.value.rooms.length > 1 &&
+    !stops.value.some((s) => s.room === room.value?.id && s.links.some((l) => l.opening)),
+);
+const hintClosed = ref(false);
+
 /** One step in a direction, if a stop lies there. */
 function stepTowards(yaw: number) {
   const next = !walking.value && stop.value && stopTowards(stops.value, stop.value, yaw);
@@ -180,7 +213,7 @@ const markers = computed<Marker[]>(() => {
   placeCamera();
   const { width, height } = size.value;
   const slope = Math.tan((fov.value * Math.PI) / 360);
-  const halfView = Math.atan((slope * width) / height);
+  const halfView = viewAngle.value / 2;
   const placed = here.links.flatMap((link) => {
     const target = stops.value.find((s) => s.id === link.to);
     const behind = plan.value.rooms.find((r) => r.id === target?.room);
@@ -413,6 +446,7 @@ function onKeyDown(e: KeyboardEvent) {
 onMounted(() => {
   const start = startRoom();
   if (start) standIn(start);
+  selectOwnRoom();
   try {
     stage = createSceneStage(canvas.value!, { resized: (s) => (size.value = s), draw });
   } catch {
@@ -457,7 +491,27 @@ onBeforeUnmount(() => {
         <span v-if="m.name" class="sign">{{ m.name }}</span>
         <i v-if="!m.side" />
       </button>
-      <span v-if="room" class="caption">{{ room.name }}</span>
+      <div class="where">
+        <span v-if="room" class="caption">{{ room.name }}</span>
+        <div v-if="doorless && !readonly && !hintClosed" class="hint">
+          <p>Von hier führt noch keine Tür weiter. Andere Räume erreichst du über die Karte.</p>
+          <div>
+            <Button @click="tool = 'opening'">Tür einsetzen</Button>
+            <Button @click="hintClosed = true">Ausblenden</Button>
+          </div>
+        </div>
+      </div>
+      <EditorTourMap
+        v-if="plan.rooms.length > 1"
+        class="map"
+        :rooms="plan.rooms"
+        :openings="plan.openings ?? []"
+        :position="position"
+        :yaw="gaze.yaw"
+        :view="viewAngle"
+        :current="room?.id"
+        @go="(id) => (selection = { kind: 'room', id })"
+      />
     </template>
   </div>
 </template>
@@ -569,12 +623,46 @@ canvas:focus-visible {
   background: var(--paper);
   border: var(--rule-heavy);
 }
-.caption {
+.where {
   position: absolute;
-  z-index: 1001;
+  z-index: 1002;
   top: 1.25rem;
   left: 1.5rem;
-  max-width: 40%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: 45%;
+  pointer-events: none;
+}
+.hint {
+  width: 17rem;
+  max-width: 100%;
+  padding: 0.75rem;
+  background: var(--paper);
+  border: var(--rule-thin);
+  font-size: 0.875rem;
+  pointer-events: auto;
+}
+.hint p {
+  margin: 0 0 0.6rem;
+}
+.hint div {
+  display: flex;
+  flex-wrap: wrap;
+}
+.hint :deep(.akaza-button) {
+  margin: 0 -1px -1px 0;
+  font-size: 0.875rem;
+}
+.map {
+  position: absolute;
+  z-index: 1002;
+  left: 1.5rem;
+  bottom: 1.25rem;
+}
+.caption {
+  max-width: 100%;
   padding: 0.3rem 0.6rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -583,12 +671,16 @@ canvas:focus-visible {
   color: var(--paper);
   font-size: 0.875rem;
   font-weight: 500;
-  pointer-events: none;
 }
 @media (max-width: 760px) {
-  .caption {
+  .where {
     top: 4rem;
     left: 0.75rem;
+    max-width: 75%;
+  }
+  .map {
+    left: 0.75rem;
+    bottom: 0.75rem;
   }
 }
 </style>

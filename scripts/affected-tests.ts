@@ -93,7 +93,7 @@ const E2E_COVERS: Record<string, string[]> = {
   "apps/web/e2e/tour.spec.ts": [
     "apps/web/app/pages/projects/**",
     "apps/web/app/components/ProjectEditor.vue",
-    "apps/web/app/components/editor/{TourScene,LookPanel,EditorSidebar,EditorToolbar}.vue",
+    "apps/web/app/components/editor/{TourScene,TourMap,PlanCanvas,LookPanel,EditorSidebar,EditorToolbar}.vue",
     "apps/web/app/composables/usePlanEditor.ts",
     "apps/web/app/utils/{camera,furniture-parts,look-around,materials,plan-scene,planes,scene-stage,walk}.ts",
     "packages/core/src/{geometry,look,catalog,openings,plan,tour}.ts",
