@@ -14,5 +14,7 @@
    together, and changes made at the same time brought together. ✅
 7. **Installable web app (PWA)** — on the home screen, readable offline, with updates
    offered in the app. ✅
-8. **Mobile apps** — wrap the web app for iOS and Android (for example with
+8. **Room tour** — walk through the planned rooms at eye level, from spot to spot and
+   through the doors, with a map and a link to share it. ✅
+9. **Mobile apps** — wrap the web app for iOS and Android (for example with
    Capacitor), and later AR placement.

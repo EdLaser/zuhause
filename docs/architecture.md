@@ -234,6 +234,9 @@ The room one is in is the editor's selected room, so the panel, the room lists a
 (`TourMap.vue`) follow; selecting another room there goes to it, on foot when `tourRoute` finds a
 way and otherwise directly.
 
+Shared links open the tour as well: `/shared/<token>?view=tour&room=<id>`. "Teilen" copies such an
+address next to the plain link to view.
+
 ## UI components and design
 
 - Controls come from [akaza-ui](https://akaza-ui.com), a headless Vue library

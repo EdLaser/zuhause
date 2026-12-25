@@ -3,7 +3,7 @@ import type { ShareRole, Sharing } from "@zuhause/core";
 
 /** Who has access: links to look or to plan together, and the people who joined. */
 const open = defineModel<boolean>({ required: true });
-const { project } = useEditor();
+const { project, plan, view, focusRoom } = useEditor();
 const api = useApi();
 const isOwner = project.role === "owner";
 
@@ -35,7 +35,7 @@ const kinds: { role: ShareRole; title: string; text: string }[] = [
   {
     role: "viewer",
     title: "Ansehen",
-    text: "Wer den Link hat, sieht den Plan in 2D und 3D. Ohne Konto, ohne etwas zu ändern.",
+    text: "Wer den Link hat, sieht den Plan in 2D und 3D und kann hindurchgehen. Ohne Konto, ohne etwas zu ändern.",
   },
   {
     role: "editor",
@@ -44,18 +44,23 @@ const kinds: { role: ShareRole; title: string; text: string }[] = [
   },
 ];
 const url = (token: string) => `${window.location.origin}/shared/${token}`;
+/** Opens the room tour; copied while on it, it starts in the same room. */
+const tourUrl = (token: string) => {
+  const room = view.value === "tour" ? focusRoom.value?.id : undefined;
+  return `${url(token)}?${new URLSearchParams({ view: "tour", ...(room && { room }) })}`;
+};
 
 const setLink = (role: ShareRole, active: boolean) =>
   run(async () => {
     sharing.value = await api.setShareLink(project.id, role, active);
   }, "Der Link konnte nicht geändert werden. Versuch es noch einmal.");
 
-const copied = ref<ShareRole>();
+const copied = ref<ShareRole | "tour">();
 watch([open, sharing], () => (copied.value = undefined));
-async function copy(role: ShareRole, token: string) {
+async function copy(what: ShareRole | "tour", address: string) {
   try {
-    await navigator.clipboard.writeText(url(token));
-    copied.value = role;
+    await navigator.clipboard.writeText(address);
+    copied.value = what;
   } catch {
     note.value = "Kopieren ging nicht. Markier den Link und kopier ihn von Hand.";
   }
@@ -91,11 +96,20 @@ const leave = () =>
                   :aria-label="`Link: ${kind.title}`"
                   @focus="($event.target as HTMLInputElement).select()"
                 />
-                <Button class="ink" @click="copy(kind.role, sharing.links[kind.role]!)">{{
+                <Button class="ink" @click="copy(kind.role, url(sharing.links[kind.role]!))">{{
                   copied === kind.role ? "Kopiert" : "Kopieren"
                 }}</Button>
               </div>
-              <Button :disabled="busy" @click="setLink(kind.role, false)">Link abschalten</Button>
+              <div class="more">
+                <Button
+                  v-if="kind.role === 'viewer' && plan.rooms.length"
+                  @click="copy('tour', tourUrl(sharing.links.viewer!))"
+                  >{{
+                    copied === "tour" ? "Rundgang kopiert" : "Link zum Rundgang kopieren"
+                  }}</Button
+                >
+                <Button :disabled="busy" @click="setLink(kind.role, false)">Link abschalten</Button>
+              </div>
             </template>
             <Button v-else :disabled="busy" @click="setLink(kind.role, true)"
               >Link erstellen</Button
@@ -152,6 +166,13 @@ p {
 .link {
   display: flex;
   width: 100%;
+}
+.more {
+  display: flex;
+  flex-wrap: wrap;
+}
+.more :deep(.akaza-button) {
+  margin: 0 -1px -1px 0;
 }
 .link :deep(.akaza-button) {
   flex: none;
