@@ -4,7 +4,11 @@ const Env = z.object({
   DATABASE_URL: z.url().default("postgres://zuhause:zuhause@localhost:5433/zuhause"),
   PORT: z.coerce.number().int().positive().default(3000),
   /** Where people open the web app. Sign-in only accepts requests from there. */
-  WEB_URL: z.url().default("http://localhost:3001"),
+  WEB_URL: z
+    .url()
+    .default("http://localhost:3001")
+    // "https://zuhause.example/" would not match the origin browsers send.
+    .transform((url) => new URL(url).origin),
   /** Signs session cookies. Any long random text, e.g. from `openssl rand -base64 32`. */
   AUTH_SECRET: z
     .string()
@@ -29,4 +33,7 @@ const Env = z.object({
     .default(new URL("../.data/images", import.meta.url).pathname),
 });
 
-export const env = Env.parse(process.env);
+// Docker Compose passes variables that were left out as empty text.
+export const env = Env.parse(
+  Object.fromEntries(Object.entries(process.env).filter(([, value]) => value !== "")),
+);

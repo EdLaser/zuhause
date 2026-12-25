@@ -243,6 +243,13 @@ Both only work over https (or on localhost), and the worker only exists in produ
   once more there.
 - **Icons** in `public/` are drawn from `icon.svg`; the maskable one has more margin.
 
+## Hosting
+
+`compose.production.yaml` runs the web app, the API and Postgres from two Dockerfiles
+(`apps/web/Dockerfile`, `services/api/Dockerfile`), built with the repository root as context. Only
+the web app is public; it forwards `/api/**`. See [hosting](hosting.md) for Dokploy and every
+environment variable.
+
 ## Web app
 
 Nuxt 4 with `ssr: false`. The editor is fully interactive and gains nothing from

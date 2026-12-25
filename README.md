@@ -22,12 +22,12 @@ bun run dev            # web: http://localhost:3001, API: http://localhost:3000
 
 ## Repository layout
 
-| Path            | What                                                             |
-| --------------- | ---------------------------------------------------------------- |
-| `apps/web`      | Web app (Nuxt 4, Vue, three.js)                                  |
-| `services/api`  | HTTP API (Bun, Hono, Drizzle, Postgres)                          |
-| `packages/core` | Shared domain model, schemas and geometry                        |
-| `docs/`         | [Architecture](docs/architecture.md), [roadmap](docs/roadmap.md) |
+| Path            | What                                                                                         |
+| --------------- | -------------------------------------------------------------------------------------------- |
+| `apps/web`      | Web app (Nuxt 4, Vue, three.js)                                                              |
+| `services/api`  | HTTP API (Bun, Hono, Drizzle, Postgres)                                                      |
+| `packages/core` | Shared domain model, schemas and geometry                                                    |
+| `docs/`         | [Architecture](docs/architecture.md), [hosting](docs/hosting.md), [roadmap](docs/roadmap.md) |
 
 ## Scripts
 
