@@ -7,7 +7,8 @@ const editor = usePlanEditor(props.project, props.shareToken);
 provide(PlanEditorKey, editor);
 /** What the keyboard leaves of the screen while a wall's length is typed. */
 const strip = useKeyboardStrip(editor);
-const { plan, selection, selectedFurniture, viewport, tool, view, showMeasurements } = editor;
+const { plan, selection, selectedFurniture, viewport, tool, view, showMeasurements, canRedo } =
+  editor;
 
 const viewOptions: { value: PlanView; label: string }[] = [
   { value: "2d", label: "2D" },
@@ -27,10 +28,27 @@ const scene = ref<{
   zoomBy: (factor: number) => void;
 }>();
 const tour = ref<{ zoomBy: (factor: number) => void; resetView: () => void }>();
+/** Height of the panel on phones, set by its handle. */
+const panelHeight = ref("42%");
+
 const zoomBy = (factor: number) =>
   ({ "2d": editor, "3d": scene.value, tour: tour.value })[view.value]?.zoomBy(factor);
 const fit = () =>
   ({ "2d": editor.fitView, "3d": scene.value?.fit, tour: tour.value?.resetView })[view.value]?.();
+
+// The selected room's button stays in view, also when the room was chosen on the plan.
+const roomSwitch = ref<HTMLElement>();
+function showSelectedRoom() {
+  roomSwitch.value
+    ?.querySelector("[aria-pressed='true']")
+    ?.scrollIntoView({ block: "nearest", inline: "center" });
+}
+watch(() => editor.selectedRoom.value?.id, showSelectedRoom, { flush: "post" });
+// The names get wider once their typeface has loaded.
+onMounted(async () => {
+  await document.fonts.ready;
+  showSelectedRoom();
+});
 
 // Deep links: ?piece=<id> or ?room=<id> select on load, ?view=3d or ?view=tour open those views.
 const route = useRoute();
@@ -67,10 +85,13 @@ const scaleBar = computed(() => {
       drawing: tool === 'room',
       typing: strip,
     }"
-    :style="strip && { '--strip-top': `${strip.top}px`, '--strip-height': `${strip.height}px` }"
+    :style="{
+      '--panel': panelHeight,
+      ...(strip && { '--strip-top': `${strip.top}px`, '--strip-height': `${strip.height}px` }),
+    }"
   >
     <EditorToolbar class="bar" />
-    <nav v-if="plan.rooms.length" class="room-switch" aria-label="Räume">
+    <nav v-if="plan.rooms.length" ref="roomSwitch" class="room-switch" aria-label="Räume">
       <button
         v-for="(room, index) in plan.rooms"
         :key="room.id"
@@ -144,6 +165,12 @@ const scaleBar = computed(() => {
       </div>
       <div class="corner">
         <Button
+          v-if="canRedo && !editor.readonly && view === '2d' && tool !== 'room'"
+          class="redo"
+          @click="editor.redo()"
+          >Wiederholen</Button
+        >
+        <Button
           v-if="plan.rooms.length && view !== 'tour'"
           class="measurements"
           :class="{ ink: showMeasurements }"
@@ -159,6 +186,11 @@ const scaleBar = computed(() => {
         </div>
       </div>
     </main>
+    <EditorPanelHandle
+      v-if="tool !== 'room' && (view !== 'tour' || selectedFurniture)"
+      v-model="panelHeight"
+      class="handle"
+    />
     <EditorSidebar class="side" />
   </div>
 </template>
@@ -176,6 +208,13 @@ const scaleBar = computed(() => {
 }
 .side {
   grid-area: side;
+}
+.handle {
+  grid-area: handle;
+}
+/* Only phones offer it here, once there is something to redo: their toolbar has no space. */
+.redo {
+  display: none;
 }
 .room-switch {
   display: none;
@@ -281,13 +320,11 @@ const scaleBar = computed(() => {
 .zoom :deep(.akaza-button + .akaza-button) {
   border-left: 0;
 }
-@media (max-width: 760px) {
+@media (max-width: 1130px) {
   .editor {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) 42%;
-    grid-template-areas: "bar" "rooms" "stage" "side";
+    grid-template-columns: minmax(0, 1fr) min(25rem, 45%);
   }
-  /* The phone stage is narrow: zoom moves to the top so the scale bar keeps the bottom. */
+  /* Next to the panel or on a phone the stage is narrow: zoom moves to the top so the scale bar keeps the bottom. */
   .corner {
     display: contents;
   }
@@ -323,6 +360,23 @@ const scaleBar = computed(() => {
     padding: 0 0.6rem;
     font-size: 0.875rem;
   }
+  .scale,
+  .angles {
+    left: 0.75rem;
+    bottom: 0.75rem;
+  }
+  /* While drawing, the bottom row holds the buttons for it. */
+  .drawing .scale,
+  .drawing .measurements {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto var(--panel);
+    grid-template-areas: "bar" "rooms" "stage" "handle" "side";
+  }
   /* On the tour the rooms fill the screen; the panel comes up for a chosen piece. Drawing needs
      the space just as much. */
   .touring,
@@ -334,19 +388,8 @@ const scaleBar = computed(() => {
   .drawing .side {
     display: none;
   }
-  /* While drawing, the bottom row holds the buttons for it. */
-  .drawing .scale,
-  .drawing .measurements {
-    display: none;
-  }
-  .scale,
-  .angles {
-    left: 0.75rem;
-    bottom: 0.75rem;
-  }
   .side {
     border-left: 0;
-    border-top: var(--rule-heavy);
   }
   .room-switch {
     grid-area: rooms;
@@ -378,6 +421,37 @@ const scaleBar = computed(() => {
     height: 0.75rem;
     border: 1px solid var(--ink);
   }
+  .redo {
+    display: block;
+    position: absolute;
+    right: 5.25rem;
+    bottom: 0.75rem;
+    padding: 0 0.6rem;
+    font-size: 0.875rem;
+  }
+  /* With the panel pulled up only a strip of the plan is left. */
+  .editor:has(.handle[aria-expanded="true"]) :is(.scale, .measurements, .redo) {
+    display: none;
+  }
+}
+/* A small phone on its side: plan and panel next to each other, as on larger screens. */
+@media (max-width: 760px) and (max-height: 500px) and (orientation: landscape) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr) 45%;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "bar bar" "stage side";
+  }
+  .touring,
+  .drawing {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "bar" "stage";
+  }
+  .room-switch {
+    display: none;
+  }
+  .side {
+    border-left: var(--rule-heavy);
+  }
 }
 /* A length typed with the keyboard open: only the room and its lengths in what is left. */
 .editor.typing {
@@ -389,7 +463,7 @@ const scaleBar = computed(() => {
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: "stage side";
 }
-.typing :is(.bar, .room-switch, .corner, .view-switch, .scale) {
+.typing :is(.bar, .room-switch, .handle, .corner, .view-switch, .scale) {
   display: none;
 }
 @media (max-width: 600px) {

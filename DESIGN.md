@@ -222,7 +222,8 @@ The editor is a full-height grid: a 64px toolbar on a 3px ink rule, the canvas f
 - **Inspector order:** selected piece or room, then the furniture table scoped to the focused room, then the rooms list, then the add-furniture form. The Möbel tool raises the add form to the top.
 - **Spacing rhythm:** 4px inside field stacks, 8px between grouped controls, 12px between items in a section, 24px horizontal section padding (20px top, 24px bottom). Sections are divided by 1px ink rules.
 - **Canvas overlays:** scale bar bottom-left, zoom group bottom-right, drawing hint top-left, all 24px from the edges. Fitting the plan keeps them clear (insets 56 top, 32 sides, 76 bottom).
-- **Breakpoint 760px:** the layout stacks as toolbar, room switcher, canvas, then the inspector at 42% of the height. On the phone the inspector leads with name (and a room's size), verdict and actions, its actions and wall lengths have 44px targets, the block drawing is hidden, the zoom group moves top-right and the fit insets shrink to 78 top (the top wall's grip stays free), 12 sides, 36 bottom. While a wall's length is typed and the keyboard is open, only the room (upper 45%, 24px clear all round) and its lengths fill what the keyboard leaves; afterwards the plan stands where it was.
+- **Breakpoint 1130px:** the toolbar stays one row with shorter labels and tighter cells, the inspector takes at most 45% of the width, and the zoom group moves to the top, next to the view switch.
+- **Breakpoint 760px:** the layout stacks as toolbar, room switcher, canvas, then the inspector at 42% of the height. The edge between canvas and inspector is a handle (a 3px ink rule with a short 3px line below): dragged it stops at the name only, 42% or 72%, tapped it switches between the last two. On the phone the inspector leads with name (and a room's size), verdict and actions; a room has its lengths and name first and "Raum entfernen" last. Actions and wall lengths have 44px targets, the block drawing is hidden and the fit insets shrink to 78 top (the top wall's grip stays free), 12 sides, 36 bottom. After an undo "Wiederholen" appears next to "Maße". Lying on its side (under 500px high), a phone keeps canvas and inspector next to each other. While a wall's length is typed and the keyboard is open, only the room (upper 45%, 24px clear all round) and its lengths fill what the keyboard leaves; afterwards the plan stands where it was.
 
 ## Elevation & Depth
 
@@ -365,7 +366,7 @@ The signed-in person's name is a cell at the right end and leads to the account 
 
 ### Dialog
 
-A paper sheet (max 512px) in a 3px ink frame over the page dimmed with ink at 45%. No shadow, no rounding. Display-face title, sections ruled by 1px ink lines, Schließen at the bottom right. Used for Teilen.
+A paper sheet (max 512px) in a 3px ink frame over the page dimmed with ink at 45%. No shadow, no rounding. Display-face title, sections ruled by 1px ink lines, Schließen at the bottom right. Used for Teilen, the colour palettes and "In welche Wohnung?".
 
 ### App Icon
 
@@ -399,7 +400,9 @@ Each row has:
 - the piece's block in an 80px ruled square, at the page's shared scale;
 - the shop photo, when there is one and it loads (not on phones);
 - name, W × D × H, and in Soft Ink what the group heading does not already say: the category or the source, with a link to the shop;
-- a ruled "Bearbeiten" button, on phones across the full width below.
+- a ruled pair "Einplanen" above "Bearbeiten", as high as the block; on phones side by side across the full width below.
+
+"Einplanen" asks in a dialog which apartment the piece goes into and opens the editor with it placed in the largest room, selected.
 
 Editing opens an inline form framed by a 3px ink rule, with "Entfernen" set apart at its right end. Several can be open at once; Escape asks before it throws changes away. A removed piece leaves "Rückgängig" in its place, in the editor's catalog too, until the page is left. What was saved or failed is said where it happened: at the form, in the row, never at the top of the page.
 

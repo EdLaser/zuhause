@@ -111,6 +111,12 @@ const E2E_COVERS: Record<string, string[]> = {
     "apps/web/app/composables/{useKeyboardStrip,usePlanEditor}.ts",
     "apps/web/app/utils/viewport.ts",
   ],
+  "apps/web/e2e/phone-panel.spec.ts": [
+    "apps/web/app/pages/projects/**",
+    "apps/web/app/components/ProjectEditor.vue",
+    "apps/web/app/components/editor/{PanelHandle,EditorSidebar,EditorToolbar,RoomSize}.vue",
+    "apps/web/app/composables/usePlanEditor.ts",
+  ],
   "apps/web/e2e/room-size.spec.ts": [
     "apps/web/app/pages/projects/**",
     "apps/web/app/components/ProjectEditor.vue",

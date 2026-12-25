@@ -1,4 +1,4 @@
-import { API, expect, test } from "./support/app.ts";
+import { API, expect, savedProject, test } from "./support/app.ts";
 
 /** A shop page as the import would read it; the test never contacts a real shop. */
 const product = {
@@ -271,4 +271,44 @@ test("on a phone the furniture comes first, with targets for thumbs", async ({ p
   await page.setViewportSize({ width: 320, height: 700 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   expect((await page.getByText("Anna").boundingBox())!.width).toBeGreaterThan(25);
+});
+
+/** A room 4 m deep. */
+const room = (id: string, x: number, width: number) => ({
+  id,
+  name: id,
+  outline: [
+    { x, y: 0 },
+    { x: x + width, y: 0 },
+    { x: x + width, y: 4000 },
+    { x, y: 4000 },
+  ],
+});
+
+test("put a piece from the catalog into an apartment", async ({ page, project }) => {
+  await page.request.patch(`${API}/projects/${project.id}`, {
+    data: { plan: { rooms: [room("Flur", 0, 1500), room("Wohnen", 1500, 5000)], furniture: [] } },
+  });
+  await page.request.post(`${API}/projects`, { data: { name: "Noch leer" } });
+  await page.request.post(`${API}/catalog`, { data: { ...stool, color: "#a63d2f" } });
+  await page.goto("/catalog");
+  await page.getByRole("button", { name: "Hocker einplanen" }).click();
+  const dialog = page.getByRole("dialog", { name: "In welche Wohnung?" });
+  await expect(dialog.getByRole("listitem").filter({ hasText: "Noch leer" })).toContainText(
+    "Noch kein Raum",
+  );
+  await dialog.getByRole("link", { name: project.name }).click();
+
+  // It stands in the middle of the largest room, selected.
+  await expect(page.getByRole("heading", { name: "Hocker" })).toBeVisible();
+  const placed = { name: "Hocker", color: "#a63d2f" };
+  const { plan } = await savedProject(page, project.id);
+  expect(plan.furniture).toMatchObject([placed]);
+  const { x } = (plan.furniture[0] as unknown as { position: { x: number } }).position;
+  expect(Math.abs(x - 4000)).toBeLessThan(100);
+
+  // Loading the page again does not add another one.
+  await expect(page).toHaveURL(new RegExp(`/projects/${project.id}$`));
+  await page.reload();
+  await expect(page.locator(".piece")).toHaveCount(1);
 });

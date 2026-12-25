@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CatalogItem } from "@zuhause/core";
 import type { ConfirmedImport } from "~/components/catalog/ImportPreview.vue";
 
 const catalog = useCatalog();
@@ -51,6 +52,14 @@ async function show(id: string) {
   const row = document.getElementById(`piece-${id}`);
   row?.focus({ preventScroll: true });
   row?.scrollIntoView({ block: "center" });
+}
+
+/** The piece that goes into an apartment, while the dialog asks which. */
+const placing = ref<CatalogItem>();
+const choosing = ref(false);
+function place(item: CatalogItem) {
+  placing.value = item;
+  choosing.value = true;
 }
 
 // --- adding ----------------------------------------------------------------------------------
@@ -106,7 +115,7 @@ useHead({ title: "Katalog · zuhause" });
     <main class="page">
       <h1>Dein Katalog</h1>
       <p class="lead">
-        Möbel aus Shops und eigene Maße an einem Ort. In jeder Wohnung findest du sie unter „Möbel“.
+        Möbel aus Shops und eigene Maße an einem Ort. Von hier stellst du sie in jede Wohnung.
       </p>
 
       <div class="columns">
@@ -161,6 +170,7 @@ useHead({ title: "Katalog · zuhause" });
                 :scale-mm="scaleMm"
                 :grouping="grouping"
                 :show="show"
+                @place="place(item)"
               />
             </ul>
           </section>
@@ -214,6 +224,7 @@ useHead({ title: "Katalog · zuhause" });
           </form>
         </aside>
       </div>
+      <CatalogPlaceDialog v-model="choosing" :item="placing" />
     </main>
   </div>
 </template>
