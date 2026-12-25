@@ -25,6 +25,8 @@ const props = withDefaults(
     askRemember?: boolean;
     /** The same product page is already in the catalog. */
     known?: boolean;
+    saving?: boolean;
+    saveError?: string;
   }>(),
   { actionLabel: "Ins Zimmer stellen", askRemember: true },
 );
@@ -68,7 +70,7 @@ function place() {
 </script>
 
 <template>
-  <section class="preview" aria-label="Gefundenes Produkt">
+  <section class="preview" tabindex="-1" aria-label="Gefundenes Produkt">
     <div class="head">
       <figure class="photo">
         <img
@@ -98,8 +100,11 @@ function place() {
 
     <CatalogPieceFields ref="fields" :initial="product" eager />
     <Checkbox v-if="askRemember" v-model="remember" label="Im Katalog merken" />
+    <p v-if="saveError" class="error" role="alert">{{ saveError }}</p>
     <div class="actions">
-      <Button class="ink" :disabled="disabled" @click="place">{{ actionLabel }}</Button>
+      <Button class="ink" :disabled="disabled" @click="place">{{
+        saving ? "Speichert …" : actionLabel
+      }}</Button>
       <Button @click="emit('discard')">Anderer Link</Button>
     </div>
   </section>
@@ -178,5 +183,12 @@ function place() {
 }
 .actions :deep(.akaza-button + .akaza-button) {
   border-left: 0;
+}
+.error {
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  border: 2px solid var(--ink);
 }
 </style>

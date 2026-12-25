@@ -30,9 +30,18 @@ test("import a shop link into the catalog, correct it and remove it", async ({ p
   // Grouped by shop, the piece sits under its shop.
   await expect(page.getByRole("heading", { name: /moebel\.example/ })).toBeVisible();
 
+  await row.getByRole("button", { name: `${product.name} bearbeiten` }).click();
   await row.getByRole("button", { name: "Entfernen" }).click();
-  await row.getByRole("button", { name: "Ja, entfernen" }).click();
-  await expect(row).toHaveCount(0);
+  await expect(row).toContainText("aus dem Katalog entfernt");
+  expect(await (await page.request.get(`${API}/catalog`)).json()).toEqual([]);
+
+  // Taken back, it stands there again.
+  const undo = row.getByRole("button", { name: "Rückgängig" });
+  await expect(undo).toBeFocused();
+  await undo.click();
+  await expect(row).toContainText("80 × 30 × 180");
+  await expect(row).toBeFocused();
+  expect(await (await page.request.get(`${API}/catalog`)).json()).toHaveLength(1);
 });
 
 test("the category list opens under its field, and pieces are drawn in the middle", async ({
@@ -96,9 +105,108 @@ test("measurements stay as they were typed, and what is missing is marked", asyn
   ]);
 
   const row = page.getByRole("listitem").filter({ hasText: "Regal in der Nische" });
-  await row.getByRole("button", { name: "Bearbeiten" }).click();
+  await row.getByRole("button", { name: "Regal in der Nische bearbeiten" }).click();
   const width = row.getByRole("textbox", { name: "Breite (cm)" });
   await expect(width).toHaveValue("48,3");
   await width.press("ArrowUp");
   await expect(width).toHaveValue("49,3");
+});
+
+const stool = {
+  name: "Hocker",
+  dimensions: { width: 400, depth: 400, height: 450 },
+  source: { type: "manual" },
+  category: "seating",
+};
+
+test("says when the catalog is loading, and offers to try again when that fails", async ({
+  page,
+}) => {
+  await page.request.post(`${API}/catalog`, { data: stool });
+  let answer!: () => void;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/catalog", async (route) => {
+    await held;
+    await route.fulfill({ status: 500, json: {} });
+  });
+  await page.goto("/catalog");
+  await expect(page.getByText("Dein Katalog wird geladen …")).toBeVisible();
+  await expect(page.getByText("Noch nichts im Katalog")).toBeHidden();
+
+  answer();
+  await expect(page.getByRole("alert")).toContainText("konnte nicht geladen werden");
+  await expect(page.getByText("Nichts gefunden")).toBeHidden();
+  await page.unroute("**/api/catalog");
+  await page.getByRole("button", { name: "Noch einmal laden" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Hocker" })).toBeVisible();
+});
+
+test("an import that cannot be saved keeps what was typed", async ({ page }) => {
+  await page.route("**/api/imports", (route) => route.fulfill({ json: product }));
+  let fail = true;
+  const posts: unknown[] = [];
+  await page.route("**/api/catalog", (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    posts.push(route.request().postDataJSON());
+    return fail ? route.fulfill({ status: 500, json: {} }) : route.continue();
+  });
+  await page.goto("/catalog");
+  // Copied without its "https://", the link still works.
+  await page.getByLabel("Link zur Produktseite").fill("moebel.example/p/e2e-regal");
+  await page.getByRole("button", { name: "Daten holen" }).click();
+  const preview = page.locator(".preview");
+  await expect(preview).toBeFocused();
+  await preview.getByRole("textbox", { name: "Höhe (cm)" }).fill("180,4");
+  await preview.getByRole("button", { name: "In den Katalog" }).click();
+  await expect(preview.getByRole("alert")).toContainText("Speichern hat nicht geklappt");
+  await expect(preview.getByRole("textbox", { name: "Höhe (cm)" })).toHaveValue("180,4");
+
+  // A double click saves once.
+  fail = false;
+  await preview.getByRole("button", { name: "In den Katalog" }).dblclick();
+  await expect(preview).toBeHidden();
+  expect(posts).toHaveLength(2);
+
+  // The confirmation stands at the form and leads to the piece, even past a search.
+  const link = page.getByRole("button", { name: "Im Katalog zeigen" });
+  await expect(link).toBeFocused();
+  await page.getByRole("searchbox").fill("gibt es nicht");
+  await link.click();
+  await expect(page.getByRole("listitem").filter({ hasText: product.name })).toBeFocused();
+});
+
+test("Escape leaves the edit form, but asks before losing changes", async ({ page }) => {
+  await page.request.post(`${API}/catalog`, { data: stool });
+  await page.goto("/catalog");
+  const open = page.getByRole("button", { name: "Hocker bearbeiten" });
+  const form = page.getByRole("form", { name: "Hocker bearbeiten" });
+  await open.click();
+  const name = form.getByLabel("Name");
+  await expect(name).toBeFocused();
+  // It first closes an open list.
+  await form.getByRole("combobox", { name: "Kategorie" }).click();
+  await page.keyboard.press("Escape");
+  await expect(form).toBeVisible();
+  await name.press("Escape");
+  await expect(open).toBeFocused();
+
+  await open.click();
+  await name.fill("Tritthocker");
+  await name.press("Escape");
+  await form.getByRole("button", { name: "Weiter bearbeiten" }).click();
+  await expect(name).toHaveValue("Tritthocker");
+  await form.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("button", { name: "Tritthocker bearbeiten" })).toBeFocused();
+  await expect(page.getByRole("listitem").getByRole("status")).toHaveText("Gespeichert");
+});
+
+test("a piece removed in the editor can be taken back there", async ({ page, project }) => {
+  await page.request.post(`${API}/catalog`, { data: stool });
+  await page.goto(`/projects/${project.id}`);
+  await page.getByRole("button", { name: "Hocker aus dem Katalog entfernen" }).click();
+  const undo = page.getByRole("button", { name: "Hocker zurück in den Katalog holen" });
+  await expect(undo).toBeFocused();
+  await undo.click();
+  await expect(page.getByRole("button", { name: /^Hocker, 40/ })).toBeVisible();
+  expect(await (await page.request.get(`${API}/catalog`)).json()).toHaveLength(1);
 });

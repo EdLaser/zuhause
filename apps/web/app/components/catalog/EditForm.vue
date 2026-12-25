@@ -1,34 +1,70 @@
 <script setup lang="ts">
 import type { CatalogItem } from "@zuhause/core";
 
-/** Corrects a catalog piece in place, below its row. */
+/** Corrects or removes a catalog piece in place, below its row. */
 const props = defineProps<{ item: CatalogItem }>();
 const emit = defineEmits<{ saved: []; cancel: [] }>();
 
 const catalog = useCatalog();
 const fields = useTemplateRef("fields");
-const error = ref<string>();
+const root = ref<HTMLFormElement>();
+const { saving, error, run } = useSaving();
+const removal = useSaving("Entfernen hat nicht geklappt. Versuch es noch einmal.");
+const failure = computed(() => error.value ?? removal.error.value);
+
+onMounted(() => {
+  root.value?.scrollIntoView({ block: "nearest" });
+  fields.value?.focus();
+});
 
 async function save() {
+  if (saving.value) return;
   const piece = fields.value!.read();
   if (!piece) return;
-  error.value = undefined;
-  try {
-    await catalog.update(props.item.id, { ...piece, color: piece.color ?? null });
-    emit("saved");
-  } catch {
-    error.value = "Speichern hat nicht geklappt. Versuch es noch einmal.";
-  }
+  const saved = await run(() =>
+    catalog.update(props.item.id, { ...piece, color: piece.color ?? null }),
+  );
+  if (saved) emit("saved");
+}
+const remove = () => removal.run(() => catalog.remove(props.item.id));
+
+/** Escape leaves the form, but asks before it throws changes away. */
+const discarding = ref(false);
+async function escape(event: KeyboardEvent) {
+  if (event.defaultPrevented) return;
+  if (!fields.value!.changed) return emit("cancel");
+  discarding.value = true;
+  await nextTick();
+  root.value?.querySelector<HTMLElement>(".discard button")?.focus();
+}
+function keepEditing() {
+  discarding.value = false;
+  fields.value!.focus();
 }
 </script>
 
 <template>
-  <form class="edit" novalidate :aria-label="`${item.name} bearbeiten`" @submit.prevent="save">
+  <form
+    ref="root"
+    class="edit"
+    novalidate
+    :aria-label="`${item.name} bearbeiten`"
+    @submit.prevent="save"
+    @keydown.esc="escape"
+  >
     <CatalogPieceFields ref="fields" :initial="item" with-color />
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <div class="strip">
-      <Button type="submit" class="ink">Speichern</Button>
+    <p v-if="failure" class="error" role="alert">{{ failure }}</p>
+    <div v-if="discarding" class="discard">
+      <p>Änderungen verwerfen?</p>
+      <div class="strip">
+        <Button @click="keepEditing">Weiter bearbeiten</Button>
+        <Button @click="emit('cancel')">Verwerfen</Button>
+      </div>
+    </div>
+    <div v-else class="strip">
+      <Button type="submit" class="ink">{{ saving ? "Speichert …" : "Speichern" }}</Button>
       <Button @click="emit('cancel')">Abbrechen</Button>
+      <Button class="remove" @click="remove">Entfernen</Button>
     </div>
   </form>
 </template>
@@ -51,11 +87,18 @@ async function save() {
   font-weight: 500;
   border: 2px solid var(--ink);
 }
+.discard p {
+  margin: 0 0 0.5rem;
+}
 .strip {
   display: flex;
 }
-.strip :deep(.akaza-button + .akaza-button) {
+.strip :deep(.akaza-button + .akaza-button:not(.remove)) {
   border-left: 0;
+}
+/* Set apart from saving and cancelling, so that it is not pressed by mistake. */
+.strip :deep(.remove) {
+  margin-left: auto;
 }
 @media (max-width: 560px) {
   .edit {

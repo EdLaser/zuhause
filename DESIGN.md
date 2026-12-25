@@ -388,9 +388,9 @@ Each row has:
 - the piece's block in an 80px ruled square, at the page's shared scale;
 - the shop photo, when there is one;
 - name, W × D × H, and category · source · date in Soft Ink;
-- a ruled "Bearbeiten | Entfernen" pair.
+- a ruled "Bearbeiten" button.
 
-Editing opens an inline form framed by a 3px ink rule. Removing asks once in place ("Ja, entfernen" in ink, "Behalten").
+Editing opens an inline form framed by a 3px ink rule, with "Entfernen" set apart at its right end. Several can be open at once; Escape asks before it throws changes away. A removed piece leaves "Rückgängig" in its place, in the editor's catalog too, until the page is left. What was saved or failed is said where it happened: at the form, in the row, never at the top of the page.
 
 ### Plan Thumbnails
 

@@ -119,6 +119,15 @@ h1,
   letter-spacing: 0.01em;
 }
 
+/* Only for screen readers. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 /* --- akaza-ui: buttons ---------------------------------------------------- */
 .akaza-button {
   font: inherit;
