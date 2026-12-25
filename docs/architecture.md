@@ -28,6 +28,11 @@ Bun workspace with its own `package.json`, `tsconfig.json` and the scripts
   room's outline (`room`, `edge`, `at`), and `placeOpening` finds the room behind the
   wall, so one door opens both rooms' walls, also across the gap of a scanned plan.
   `fitOpening` keeps openings inside their wall and off each other.
+- `moveWall` and `setWallLength` (`room-size.ts`) change a room's size afterwards: a wall moves
+  along its normal and the walls next to it get longer or shorter. Rooms behind the wall move
+  theirs along unless told not to, also across the gap of a scanned plan. Doors and windows keep
+  their place in the apartment, furniture stays put, and a change that would fold a room or leave
+  no space for a door or window is refused.
 - `FurnitureItem` — dimensions (width × depth × height), centre position,
   rotation and a `source`: `manual` (measured by hand) or `shop` (imported from a
   shop URL).

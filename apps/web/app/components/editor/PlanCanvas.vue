@@ -5,10 +5,12 @@ import {
   doorSwing,
   footprint,
   outerWalls,
+  panelCutouts,
   placeOpening,
   replaceOpening,
   roomEdge,
   planToUnderlay,
+  snap,
   snapAngle,
   snapPoint,
   underlayToPlan,
@@ -16,15 +18,19 @@ import {
   type Opening,
   type Plan,
   type Point,
+  type Room,
 } from "@zuhause/core";
 
 const editor = useEditor();
 const { plan, viewport, tool, selection, issues, scan, view } = editor;
 const { underlay, measure } = scan;
 
-/** Rooms snap to 10 cm and 45°, furniture to 1 cm. Hold Alt to place freely. */
+/** New rooms snap to 10 cm and 45°, furniture and moved walls to 1 cm. Hold Alt to place freely. */
 const ROOM_SNAP = 100;
 const FURNITURE_SNAP = 10;
+const WALL_SNAP = 10;
+/** How far the pointer has to move before a click on a wall or opening becomes a drag. */
+const DRAG_THRESHOLD_PX = 4;
 const CLOSE_DISTANCE_PX = 12;
 
 const svg = ref<SVGSVGElement>();
@@ -173,11 +179,52 @@ function addOpeningAt(e: PointerEvent) {
   if (opening) editor.createOpening(opening);
 }
 
+// --- walls of the selected room, to drag them -----------------------------------------------
+const walls = computed(() => {
+  const room = editor.selectedRoom.value;
+  if (!room || editor.readonly) return [];
+  return room.outline.flatMap((_, index) => {
+    const edge = roomEdge(room, index);
+    if (!edge) return [];
+    const [a, b] = [screen(edge.a), screen(edge.b)];
+    // The grip goes where no door or window covers it: in the middle of the longest free stretch.
+    const cutouts = panelCutouts(plan.value, edge);
+    const starts = [0, ...cutouts.map((c) => c.to)];
+    const ends = [...cutouts.map((c) => c.from), edge.length];
+    const stretches = starts.map((from, i) => ({ from, to: ends[i]! }));
+    const free = stretches.reduce((best, s) => (s.to - s.from > best.to - best.from ? s : best));
+    const at = (free.from + free.to) / 2 / edge.length;
+    // The two-headed arrow that comes closest to the way the wall moves.
+    const angle = (Math.atan2(edge.inward.y, edge.inward.x) * 180) / Math.PI;
+    const cursors = ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"];
+    return {
+      index,
+      path: line(a, b),
+      grip: { x: a.x + (b.x - a.x) * at, y: a.y + (b.y - a.y) * at },
+      cursor: cursors[((Math.round(angle / 45) % 4) + 4) % 4],
+    };
+  });
+});
+
+/** How far a wall moves out of its room when the pointer goes from `start` to `to`. */
+function wallShift(room: Room, index: number, start: Point, to: Point, exact: boolean): number {
+  const { inward } = roomEdge(room, index)!;
+  const by = (start.x - to.x) * inward.x + (start.y - to.y) * inward.y;
+  if (exact) return Math.round(by);
+  // Next to a right angle it is the neighbouring wall's length that snaps, as that gets measured.
+  const next = roomEdge(room, (index + 1) % room.outline.length);
+  const turn = next ? next.along.x * inward.x + next.along.y * inward.y : 0;
+  if (!next || Math.abs(turn) < 0.999) return snap(by, WALL_SNAP);
+  const sign = Math.sign(turn);
+  return sign * (snap(next.length + sign * by, WALL_SNAP) - next.length);
+}
+
 // --- interaction ---------------------------------------------------------------------
 type Drag =
   | { kind: "pan"; start: Point; offset: Point }
   | { kind: "furniture"; id: string; start: Point; origin: Point; before: Plan }
   | { kind: "opening"; opening: Opening; start: Point; moved: boolean; before: Plan }
+  | { kind: "wall"; room: Room; index: number; start: Point; moved: boolean; before: Plan }
   | { kind: "underlay"; start: Point; origin: Point; before: Plan };
 let drag: Drag | undefined;
 
@@ -231,6 +278,17 @@ function onPointerDown(e: PointerEvent) {
     return;
   }
   if (tool.value === "opening") return addOpeningAt(e);
+  if (kind === "wall" && editor.selectedRoom.value) {
+    drag = {
+      kind: "wall",
+      room: editor.selectedRoom.value,
+      index: Number(target!.dataset.index),
+      start: worldPoint(e),
+      moved: false,
+      before: plan.value,
+    };
+    return;
+  }
   selection.value = kind === "room" && id ? { kind: "room", id } : undefined;
   startPan(e);
 }
@@ -263,11 +321,19 @@ function onPointerMove(e: PointerEvent) {
   if (drag.kind === "opening") {
     const p = screenPoint(e);
     // A click must not shift it: it only follows once the pointer has clearly moved.
-    drag.moved ||= Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > 4;
+    drag.moved ||= Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > DRAG_THRESHOLD_PX;
     const next = drag.moved && editor.openingAt(drag.opening, world, 100 / viewport.value.scale);
     if (!next) return;
     drag.opening = next;
     editor.preview(replaceOpening(plan.value, next));
+    return;
+  }
+  if (drag.kind === "wall") {
+    const distance = Math.hypot(world.x - drag.start.x, world.y - drag.start.y);
+    drag.moved ||= distance * viewport.value.scale > DRAG_THRESHOLD_PX;
+    if (!drag.moved) return;
+    const by = wallShift(drag.room, drag.index, drag.start, world, e.altKey);
+    editor.dragWall(drag.before, drag.room.id, drag.index, by);
     return;
   }
   const moved = {
@@ -780,6 +846,21 @@ const isSelectedRoom = (id: string) =>
       />
     </g>
 
+    <!-- Under doors and windows, so those stay the first to be grabbed. -->
+    <g v-if="tool === 'select'" class="wall-grips">
+      <g
+        v-for="wall in walls"
+        :key="wall.index"
+        :style="{ cursor: wall.cursor }"
+        data-kind="wall"
+        :data-index="wall.index"
+      >
+        <path :d="wall.path" class="reach" />
+        <path v-if="editor.markedWall.value === wall.index" :d="wall.path" class="marked" />
+        <circle :cx="wall.grip.x" :cy="wall.grip.y" r="16" class="reach" />
+        <rect :x="wall.grip.x - 5" :y="wall.grip.y - 5" width="10" height="10" class="grip" />
+      </g>
+    </g>
     <g
       v-for="o in openingSymbols"
       :key="o.id"
@@ -953,6 +1034,26 @@ const isSelectedRoom = (id: string) =>
   fill: var(--yellow);
   stroke: var(--ink);
   stroke-width: 1.5;
+}
+/* Walls of the selected room can be dragged: each has a square grip. */
+.wall-grips .reach {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 14;
+}
+.wall-grips circle.reach {
+  stroke: none;
+}
+.wall-grips .grip {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.wall-grips .marked {
+  fill: none;
+  stroke: var(--yellow);
+  stroke-width: 4;
+  paint-order: stroke;
 }
 /* Not placed yet, so dashed like every other live line. */
 .opening.new {
