@@ -1314,7 +1314,7 @@ const isSelectedRoom = (id: string) =>
   margin-left: 0.75rem;
   color: var(--ink-soft);
 }
-@media (max-width: 760px) {
+@media (max-width: 1130px) {
   /* The zoom group sits top-right on phones; the hint keeps clear of it. */
   .hint {
     top: 3.75rem;

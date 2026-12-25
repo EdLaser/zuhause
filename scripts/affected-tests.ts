@@ -104,6 +104,12 @@ const E2E_COVERS: Record<string, string[]> = {
     "packages/core/src/{geometry,openings,plan}.ts",
     "services/api/src/projects/**",
   ],
+  "apps/web/e2e/phone-panel.spec.ts": [
+    "apps/web/app/pages/projects/**",
+    "apps/web/app/components/ProjectEditor.vue",
+    "apps/web/app/components/editor/{PanelHandle,EditorSidebar,EditorToolbar,RoomSize}.vue",
+    "apps/web/app/composables/usePlanEditor.ts",
+  ],
   "apps/web/e2e/room-feedback.spec.ts": [
     "apps/web/app/pages/projects/**",
     "apps/web/app/components/ProjectEditor.vue",

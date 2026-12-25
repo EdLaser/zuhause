@@ -11,6 +11,7 @@ const props = defineProps<{
   /** Brings a piece into view. No event, because a piece taken back has a new row by then. */
   show: (id: string) => void;
 }>();
+const emit = defineEmits<{ place: [] }>();
 
 const catalog = useCatalog();
 const row = ref<HTMLElement>();
@@ -29,7 +30,7 @@ async function close(withSave = false) {
   editing.value = false;
   saved.value = withSave;
   await nextTick();
-  row.value?.querySelector<HTMLElement>(".actions button")?.focus();
+  row.value?.querySelector<HTMLElement>(".actions button:last-child")?.focus();
 }
 
 // Removed from its form: the offer to take it back gets the focus.
@@ -84,13 +85,14 @@ async function restore() {
               :aria-label="`${item.name} bei ${item.source.shop} ansehen`"
               >{{ grouping === "shop" ? "Zum Shop" : item.source.shop }}</a
             >
+            <span class="saved" role="status">{{ saved ? "Gespeichert" : "" }}</span>
           </span>
         </span>
         <span class="actions">
-          <span class="saved" role="status">{{ saved ? "Gespeichert" : "" }}</span>
-          <Button v-if="!editing" :aria-label="`${item.name} bearbeiten`" @click="edit"
-            >Bearbeiten</Button
-          >
+          <template v-if="!editing">
+            <Button :aria-label="`${item.name} einplanen`" @click="emit('place')">Einplanen</Button>
+            <Button :aria-label="`${item.name} bearbeiten`" @click="edit">Bearbeiten</Button>
+          </template>
         </span>
       </div>
       <CatalogEditForm v-if="editing" :item="item" @saved="close(true)" @cancel="close()" />
@@ -151,15 +153,18 @@ async function restore() {
   font-size: 0.9375rem;
   color: var(--ink-soft);
 }
+/* One above the other they are as high as the drawing and leave the name its room. */
 .actions {
   display: flex;
   flex: none;
-  align-items: center;
-  gap: 0.75rem;
+  flex-direction: column;
+}
+.actions :deep(.akaza-button + .akaza-button) {
+  margin-top: -1px;
 }
 .saved {
-  font-size: 0.9375rem;
   font-weight: 500;
+  color: var(--ink);
 }
 @media (max-width: 560px) {
   .photo {
@@ -171,13 +176,13 @@ async function restore() {
   }
   .row .actions {
     flex-basis: 100%;
-    gap: 0;
+    flex-direction: row;
   }
   .row .actions :deep(.akaza-button) {
     flex: 1;
   }
-  .saved:not(:empty) {
-    margin-right: 0.75rem;
+  .row .actions :deep(.akaza-button + .akaza-button) {
+    margin: 0 0 0 -1px;
   }
   .meta {
     align-items: center;

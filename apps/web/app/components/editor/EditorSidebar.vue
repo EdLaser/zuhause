@@ -20,7 +20,22 @@ const {
 
 // --- add furniture -------------------------------------------------------------------
 const catalog = useCatalog();
-onMounted(() => void (readonly || catalog.load()));
+const route = useRoute();
+const router = useRouter();
+onMounted(async () => {
+  if (readonly) return;
+  await catalog.load();
+  // Sent here from the catalog with ?moebel=<id>. The id leaves the address before the piece is
+  // placed, so that loading the page again does not place it twice.
+  const { moebel, ...query } = route.query;
+  if (!moebel) return;
+  await router.replace({ query });
+  const item = catalog.items.value.find((i) => i.id === moebel);
+  const [largest] = plan.value.rooms.toSorted((a, b) => area(b.outline) - area(a.outline));
+  if (!item || !largest) return;
+  editor.fitRoom(largest.id);
+  place(item, false);
+});
 onBeforeUnmount(catalog.forgetRemoved);
 const catalogNote = ref<string>();
 
@@ -290,14 +305,21 @@ watch(tool, async (t, before) => {
       />
     </section>
 
-    <section v-else-if="selectedRoom" class="sec inspector" aria-labelledby="room-title">
+    <section v-else-if="selectedRoom" class="sec inspector room" aria-labelledby="room-title">
       <h2 id="room-title" class="display">{{ selectedRoom.name }}</h2>
       <p class="meta">
         {{ sqm(selectedRoom.outline) }} m² · {{ selectedRoom.outline.length }} Ecken
       </p>
       <EditorRoomSize v-if="!readonly" :key="selectedRoom.id" :room="selectedRoom" />
+      <EditorNameField
+        v-if="!readonly"
+        :key="selectedRoom.id"
+        :name="selectedRoom.name"
+        :maxlength="100"
+        @rename="renameRoom"
+      />
       <div v-if="view !== 'tour' || !readonly" class="strip">
-        <Button v-if="view !== 'tour'" @click="editor.fitRoom(selectedRoom.id)"
+        <Button v-if="view !== 'tour'" class="fit" @click="editor.fitRoom(selectedRoom.id)"
           >Raum einpassen</Button
         >
         <Button
@@ -307,13 +329,6 @@ watch(tool, async (t, before) => {
           >Raum entfernen</Button
         >
       </div>
-      <EditorNameField
-        v-if="!readonly"
-        :key="selectedRoom.id"
-        :name="selectedRoom.name"
-        :maxlength="100"
-        @rename="renameRoom"
-      />
     </section>
 
     <section v-else-if="selectedOpening && !readonly" class="sec" aria-labelledby="opening-title">
@@ -825,6 +840,14 @@ h2 + .meta {
   }
   .strip :deep(.akaza-button) {
     min-height: 2.75rem;
+  }
+  /* A room is there to be measured: its sizes come first, removing it last. Its button above the
+     plan already fits it. */
+  .inspector.room .strip {
+    order: 0;
+  }
+  .inspector.room .fit {
+    display: none;
   }
 }
 </style>
