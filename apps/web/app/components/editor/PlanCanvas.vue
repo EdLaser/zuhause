@@ -184,6 +184,9 @@ function addOpeningAt(e: PointerEvent) {
 }
 
 // --- walls of the selected room, to drag them -----------------------------------------------
+/** How far the arrow on the moving wall reaches to either side. */
+const ARROW_REACH = 26;
+
 /** The wall that moves when the one being edited gets a new length. */
 const movingWall = computed(() => {
   const [room, marked] = [editor.selectedRoom.value, editor.markedWall.value];
@@ -710,9 +713,14 @@ function placedEdgeLabels(
   measured: (room: Room, edge: number) => boolean = () => false,
 ) {
   const labels = [...taken];
+  const grips = walls.value.map(({ grip, size, arrow }) => {
+    const side = arrow === undefined ? size : 2 * ARROW_REACH;
+    return boxAt(grip, { w: side, h: side });
+  });
   const clear = (at: Point, box: { w: number; h: number }) =>
     free(at.x, at.y, box) &&
     !boxesOverlap(scaleBarBox.value, boxAt(at, box)) &&
+    grips.every((grip) => !boxesOverlap(grip, boxAt(at, box))) &&
     labels.every((l) => !boxesOverlap(boxAt(l.at, l.box), boxAt(at, box)));
   for (const room of rooms)
     room.outline.forEach((a, edge) => {

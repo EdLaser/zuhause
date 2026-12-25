@@ -166,6 +166,11 @@ watch(
     scanSection.value?.scrollIntoView({ block: "start" });
   },
 );
+// On phones the button that removes a room is further down than the message about it.
+const removedSection = ref<HTMLElement>();
+watch(removedRoom, () => removedSection.value?.scrollIntoView({ block: "nearest" }), {
+  flush: "post",
+});
 watch(tool, async (t, before) => {
   // A scan tool raises the Vorlage section; show it from its top.
   if (SCAN_TOOLS.includes(t) && !SCAN_TOOLS.includes(before)) {
@@ -191,7 +196,7 @@ watch(tool, async (t, before) => {
 
     <!-- Always there, so screen readers hear what appears in it. -->
     <div role="status">
-      <section v-if="removedRoom" class="sec removed">
+      <section v-if="removedRoom" ref="removedSection" class="sec removed">
         <p>
           <strong>{{ removedRoom.name }}</strong> ist entfernt.
           <template v-if="removedRoom.left === 1">Ein Möbelstück bleibt im Plan stehen.</template>
